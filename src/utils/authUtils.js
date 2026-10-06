@@ -63,6 +63,12 @@ export const isDev = (email, devEmails = [], disabledEmails = []) =>
   !!email && !isDisabled(email, disabledEmails) &&
   (DEV_EMAILS.map(norm).includes(norm(email)) || devEmails.map(norm).includes(norm(email)));
 
+// Built-in developer accounts WITHOUT any devauth/userauth rows. Legacy pages
+// gate on raw userauth/teacherAuth row arrays; they must OR this in so the
+// hard-coded developers (same set the admin layout admits) never land on
+// "User not authorised" while holding a valid login.
+export const isDevAccount = (email) => DEV_EMAILS.map(norm).includes(norm(email));
+
 // Any staff member allowed into the attendance taker
 export const canTakeAttendance = (email, { adminEmails = [], teacherEmails = [], devEmails = [] } = {}) =>
   isAdmin(email, adminEmails) || isTeacher(email, teacherEmails) || isDev(email, devEmails);

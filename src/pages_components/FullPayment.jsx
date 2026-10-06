@@ -17,6 +17,7 @@ import backgroundImage from "../assets/bgtest.png";
 import { useRouter } from "next/router";
 import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
+import { isDevAccount } from "../utils/authUtils";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { sendEmailNotification } from '../api/emailNotificationService';
@@ -284,7 +285,7 @@ Date: ${paymentData.date}`;
           <div className="ap-spinner" />
           <div>Verifying credentials...</div>
         </div>
-      ) : (userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) ? (
+      ) : ((userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) || isDevAccount(user?.user_metadata?.email)) ? (
         <div className="ap-page">
           <div className="ap-head">
             <div>
@@ -323,7 +324,7 @@ Date: ${paymentData.date}`;
                 className="ap-input"
               />
             </div>
-            {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+            {(userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) || isDevAccount(user?.user_metadata?.email) ? (
               <button onClick={handleExportToExcel} className="ap-btn green">
                 <RiFileExcelLine /> Export to Excel
               </button>
@@ -451,7 +452,7 @@ Date: ${paymentData.date}`;
                             <td className="ap-num">{payment.invoiceno}</td>
                             <td>{payment.paymentdescription}</td>
                             <td style={{ whiteSpace: 'nowrap' }}>
-                              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+                              {(userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) || isDevAccount(user?.user_metadata?.email) ? (
                                 <>
                                   <button onClick={() => handleEdit(payment)} className="ap-btn blue sm">
                                     Edit

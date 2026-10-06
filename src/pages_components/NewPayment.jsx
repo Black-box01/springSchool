@@ -4,6 +4,7 @@ import backgroundImage from "../assets/bgtest.png";
 import { useRouter } from "next/router";
 import { v4 as uuid } from "uuid";
 import { supabase } from "../supabaseClient.js";
+import { isDevAccount } from "../utils/authUtils";
 import { CLASS_OPTIONS } from "../utils/classOptions";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -467,7 +468,7 @@ Date: ${paymentData.date}`;
                     <div className="ap-spinner" />
                     <div>Verifying credentials...</div>
                 </div>
-            ) : user && Object.keys(user).length !== 0 && userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email) ? (
+            ) : user && Object.keys(user).length !== 0 && ((userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) || isDevAccount(user?.user_metadata?.email)) ? (
                 <div className="ap-page">
                     <div className="ap-head">
                         <div>

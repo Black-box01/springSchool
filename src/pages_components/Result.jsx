@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/router";
 import { supabase } from "../supabaseClient.js";
+import { isDevAccount } from "../utils/authUtils";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { abbreviateSubject, getStandardRemarks, normalizeSubjectName, schoolSubjects } from '../utils/subjectUtils';
@@ -1639,7 +1640,7 @@ Number of Subjects: ${termSubjects.length}`;
 
         {/* Role-aware action bar */}
         <div className="res-actions">
-          {(userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) && (
+          {(userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email) || isDevAccount(user?.user_metadata?.email)) && (
             <button className="res-btn green" onClick={finalizeAndPublishResult}>
               <RiCheckLine /> Finish & Publish Result
             </button>
@@ -1659,7 +1660,7 @@ Number of Subjects: ${termSubjects.length}`;
               </>
             )}
           </button>
-          {(isTeacher || isDev || (userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email))) && (
+          {(isTeacher || isDev || (userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email) || isDevAccount(user?.user_metadata?.email))) && (
             <>
               <button
                 className="res-btn amber"
@@ -2266,7 +2267,7 @@ Number of Subjects: ${termSubjects.length}`;
     </div>
     
     {/* Debit Amount Section - Only visible to spring_userauth users */}
-    {(userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) && (
+    {(userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email) || isDevAccount(user?.user_metadata?.email)) && (
       <div className="res-eval">
         <h5><span className="ic red"><RiBankLine /></span> Debit Amount</h5>
         <div className="res-grid2">

@@ -6,6 +6,7 @@ import { useRouter } from "next/router";
 import { v4 as uuid } from "uuid";
 import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
+import { isDevAccount } from "../utils/authUtils";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import {
@@ -244,7 +245,7 @@ export default function Receipt() {
                     <div className="ap-spinner" />
                     <div>Verifying credentials...</div>
                 </div>
-            ) : userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+            ) : (userauth.some(auth => auth.email === user?.user_metadata?.email) || isDevAccount(user?.user_metadata?.email)) ? (
                 <div className="ap-page">
                     <div className="ap-head">
                         <div>

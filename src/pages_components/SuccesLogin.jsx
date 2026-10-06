@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/router";
 import { NavbarComponent } from "../components/Navbar.jsx";
 import { supabase } from "../supabaseClient.js";
+import { isDevAccount } from "../utils/authUtils";
 
 export default function SuccesLogin() {
   const [user, setUser] = useState();
@@ -55,7 +56,7 @@ export default function SuccesLogin() {
     <div className="flex flex-col items-center justify-center h-screen">
       <div className="flex flex-col items-center justify-center">
         {user && Object.keys(user).length !== 0 ? (
-          (userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) ? (
+          ((userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) || isDevAccount(user?.user_metadata?.email)) ? (
             <>
               <NavbarComponent />
               <h1>SuccesLogin</h1>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../supabaseClient';
+import { isDevAccount } from "../utils/authUtils";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Button from 'react-bootstrap/Button';
@@ -1019,8 +1020,8 @@ ${questionsList}`;
   const userEmail = user?.user_metadata?.email;
   const isAuthed = [teacherAuth, userAuth, devAuth].some(
     (list) => list && list.some && list.some((auth) => auth.email === userEmail)
-  );
-  const isDevUser = !!(devAuth && devAuth.some && devAuth.some((auth) => auth.email === userEmail));
+  ) || isDevAccount(userEmail);
+  const isDevUser = !!(devAuth && devAuth.some && devAuth.some((auth) => auth.email === userEmail)) || isDevAccount(userEmail);
 
   const visibleQuestions = (cbtQuestions || []).filter((q) => {
     if (purposeFilter && q.purpose !== purposeFilter) return false;

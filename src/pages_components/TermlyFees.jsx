@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 // import { NavbarComponent } from "../components/Navbar.jsx"; // Unused import removed
 import { supabase } from "../supabaseClient.js";
+import { isDevAccount } from "../utils/authUtils";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import {
@@ -219,7 +220,7 @@ export default function TermlyFees() {
     //     router.push("/login");
     // };
 
-    const isAdmin = userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email);
+    const isAdmin = (userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) || isDevAccount(user?.user_metadata?.email);
 
     // Shared field renderer for both the update and create forms
     const renderFeeForm = (source, onFieldChange) =>

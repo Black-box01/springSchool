@@ -22,6 +22,7 @@ import { Col, Row } from "react-bootstrap";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { supabase } from "../supabaseClient";
+import { isDevAccount } from "../utils/authUtils";
 import { endOfMonth } from "../utils/dateUtils";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -340,8 +341,10 @@ export const Home = () => {
 
   // Check if the current user is a teacher
   const isTeacher = user && teacherAuth && teacherAuth.some && teacherAuth.some(auth => auth.email === user?.user_metadata?.email);
-  // Check if the current user is an admin
-  const isAdmin = user && userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email);
+  // Check if the current user is an admin (built-in developer accounts count
+  // too — they are hard-coded in authUtils and deliberately have no
+  // spring_userauth rows, same set the admin layout admits)
+  const isAdmin = (user && userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email)) || isDevAccount(user?.user_metadata?.email);
 
   if (loading) {
     return (
