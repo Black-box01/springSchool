@@ -33,12 +33,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     if (action === 'update') {
-      const allowedFields = ['name', 'sex', 'address', 'class_assigned', 'designation', 'department', 'subjects', 'email', 'phone', 'profile_pic'];
+      const allowedFields = ['name', 'sex', 'address', 'class_assigned', 'designation', 'department', 'subjects', 'email', 'phone', 'profile_pic', 'date_of_appointment'];
       const updates: Record<string, unknown> = {};
       for (const key of allowedFields) {
         if (profile && key in profile) updates[key] = profile[key];
       }
       if (Array.isArray(updates.subjects)) updates.subjects = updates.subjects; // TEXT[] passthrough
+      // date_of_appointment is a DATE column: the form's calendar input sends
+      // '' when cleared, and Postgres refuses '' in a date column, so blank
+      // means "no appointment date on record" (null).
+      if ('date_of_appointment' in updates) {
+        const raw = String(updates.date_of_appointment ?? '').trim();
+        updates.date_of_appointment = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+      }
       const { data: updated, error: updErr } = await admin
         .from('spring_staff')
         .update(updates)

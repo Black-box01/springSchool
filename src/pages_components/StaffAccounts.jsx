@@ -58,6 +58,7 @@ const picUrl = (file) => {
 const emptyForm = {
   name: "", sex: "", address: "", class_assigned: "", designation: "",
   department: "Academic", subjects: [], assignments: [], email: "", phone: "", profile_pic: "",
+  date_of_appointment: "",
 };
 
 export default function StaffAccounts() {
@@ -266,6 +267,7 @@ export default function StaffAccounts() {
       email: row.email || "",
       phone: row.phone || "",
       profile_pic: row.profile_pic || "",
+      date_of_appointment: row.date_of_appointment || "",
     });
     setAssignDraft({ class: "", subject: "", formTeacher: false });
     setPicFile(null);
@@ -703,6 +705,7 @@ export default function StaffAccounts() {
                       <th>Photo</th>
                       <th>Name / Staff No</th>
                       <th>Role</th>
+                      <th>Date of Appointment</th>
                       <th>Class &amp; Subjects</th>
                       <th>Contact</th>
                       {showPasswords && <th style={{ minWidth: 190 }}>Password</th>}
@@ -732,6 +735,9 @@ export default function StaffAccounts() {
                           </span>
                         </td>
                         <td>{assignmentCell(s)}</td>
+                        <td style={{ whiteSpace: "nowrap" }}>
+                          {s.date_of_appointment ? new Date(s.date_of_appointment).toLocaleDateString() : <span className="ap-hint">not set</span>}
+                        </td>
                         <td>
                           <div style={{ fontSize: "0.85rem" }}>{s.email || "—"}</div>
                           <div className="ap-hint">{s.phone || ""}</div>
@@ -841,6 +847,11 @@ export default function StaffAccounts() {
                 <option value="Academic">Academic</option>
                 <option value="Non-Academic">Non-Academic</option>
               </select>
+            </div>
+            <div className="ap-field">
+              <label className="ap-label">Date of Appointment</label>
+              <input className="ap-input" type="date" value={form.date_of_appointment} onChange={(e) => setForm({ ...form, date_of_appointment: e.target.value })} />
+              <span className="ap-hint">When the staff member began service — also shown on their portal Profile page.</span>
             </div>
             <div className="ap-field">
               <label className="ap-label">Class (primary / form-teacher)</label>

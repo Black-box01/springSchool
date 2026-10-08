@@ -9,7 +9,7 @@ import { saveStaffCredential } from '@/src/utils/staffCredentials';
 // read back (see GET /api/staff-credentials). It is forgotten the moment the
 // staff member sets their own password. Body:
 // { name, sex, address, class_assigned, designation, department, subjects[],
-//   email, phone, profile_pic? }
+//   email, phone, profile_pic?, date_of_appointment? }
 export async function POST(request: Request) {
   try {
     const caller = await requireAdminCaller(request);
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { name, sex, address, class_assigned, designation, department, subjects, email, phone, profile_pic } = body || {};
+    const { name, sex, address, class_assigned, designation, department, subjects, email, phone, profile_pic, date_of_appointment } = body || {};
 
     if (!name || !email) {
       return NextResponse.json({ error: 'NAME and EMAIL are required' }, { status: 400 });
@@ -56,6 +56,9 @@ export async function POST(request: Request) {
         email,
         phone: phone || null,
         profile_pic: profile_pic || null,
+        // DATE column: only a real YYYY-MM-DD value is written, anything the
+        // admin left blank stays null.
+        date_of_appointment: /^\d{4}-\d{2}-\d{2}$/.test(String(date_of_appointment || '')) ? date_of_appointment : null,
         auth_user_id: created.user.id,
         status: 'active',
       })

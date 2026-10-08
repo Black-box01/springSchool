@@ -641,22 +641,13 @@ export default function Result() {
             throw error;
           }
 
-          // F5: no live row – fall back to the most recent archived result (view-only:
-          // id is cleared so saving starts a fresh spring_result record, never touches history)
-          let effectiveResult = existingResult;
-          if (!effectiveResult || effectiveResult.length === 0) {
-            const { data: archived, error: archErr } = await supabase
-              .from("spring_result_history")
-              .select("*")
-              .eq("studentId", studentId)
-              .order("archived_at", { ascending: false })
-              .limit(1);
-            if (archErr) throw archErr;
-            if (archived && archived.length === 1) {
-              effectiveResult = [{ ...archived[0], id: undefined }];
-              toast.info("Loaded an archived result from a previous session");
-            }
-          }
+          // A student with no live spring_result row starts a fresh current-session
+          // entry. Do NOT fall back to spring_result_history here: the "Start New
+          // Session" rollover archives the previous session and clears spring_result,
+          // so re-loading the latest archived row would resurrect old-session results
+          // and block new-session entry (this mirrors the staff portal Result page,
+          // which already starts clean for a student with no live row).
+          const effectiveResult = existingResult;
           
           // Check if we have exactly one result
           if (effectiveResult && effectiveResult.length === 1) {
