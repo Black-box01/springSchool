@@ -16,6 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Spring Montessori School",
+  icons: { apple: "/apple-touch-icon.png" },
   description: "Spring Montessori School Management System",
   // AdSense is OFF for Spring: the source school's publisher id must never monetise these
   // pages. Restore `other: { 'google-adsense-account': 'ca-pub-…' }`, the
