@@ -162,7 +162,9 @@ export default function NewStudent() {
         class: className,
         sex,
         parentcontact: parentContact,
-        token: studentToken,
+        // Token is optional: only store it when one is supplied.
+        token: studentToken || null,
+        tokenCount: 0,
         passport: passportURL || passportImage,
         user_id: user?.identities?.[0]?.identity_data?.full_name || user?.email || '',
       };
@@ -337,6 +339,9 @@ Parent Contact: ${parentContact}`;
         // Add student to database
         const studentData = {
           ...student,
+          // Token is optional: only store it when one is supplied.
+          token: student.token || null,
+          tokenCount: 0,
           passport: passportURL,
           user_id: user?.identities?.[0]?.identity_data?.full_name || user?.email || '',
         };
