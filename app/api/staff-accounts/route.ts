@@ -20,21 +20,27 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { name, sex, address, class_assigned, designation, department, subjects, email, phone, profile_pic, date_of_appointment } = body || {};
 
-    if (!name || !email) {
-      return NextResponse.json({ error: 'NAME and EMAIL are required' }, { status: 400 });
+    if (!name) {
+      return NextResponse.json({ error: 'NAME is required' }, { status: 400 });
+    }
+    // When no email is supplied, auto-derive one from the staff name
+    // (e.g. "Obi Kalu" -> obikalu@springschool.com).
+    const derivedEmail = email || (name ? String(name).toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9.]/g, '') + '@springschool.com' : '');
+    if (!derivedEmail) {
+      return NextResponse.json({ error: 'EMAIL is required' }, { status: 400 });
     }
 
     const admin = serviceClient();
 
-    // Reject duplicate staff emails early (both in directory and auth)
-    const { data: existing } = await admin.from('spring_staff').select('id, email').ilike('email', email).maybeSingle();
+    // Reject duplicate staff emails (both in directory and auth).
+    const { data: existing } = await admin.from('spring_staff').select('id, email').ilike('email', derivedEmail).maybeSingle();
     if (existing) {
       return NextResponse.json({ error: 'A staff member with this email already exists' }, { status: 409 });
     }
 
     const tempPassword = generateTempPassword();
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
-      email,
+      email: derivedEmail,
       password: tempPassword,
       email_confirm: true,
       user_metadata: { full_name: name, role: 'staff' },
@@ -53,7 +59,7 @@ export async function POST(request: Request) {
         designation: designation || null,
         department: department || 'Academic',
         subjects: Array.isArray(subjects) ? subjects : subjects ? [subjects] : [],
-        email,
+        email: derivedEmail,
         phone: phone || null,
         profile_pic: profile_pic || null,
         // DATE column: only a real YYYY-MM-DD value is written, anything the
@@ -75,12 +81,12 @@ export async function POST(request: Request) {
     // create (the password is still shown in the response).
     await saveStaffCredential(admin, {
       staffId: staffRow.id,
-      email,
+      email: derivedEmail,
       password: tempPassword,
       setBy: caller.email,
     });
 
-    return NextResponse.json({ staff: staffRow, tempPassword });
+    return NextResponse.json({ staff: staffRow, tempPassword: tempPassword });
   } catch (error: any) {
     console.error('staff-accounts POST error:', error);
     return NextResponse.json({ error: error.message || 'Request failed' }, { status: 500 });

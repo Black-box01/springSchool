@@ -45,6 +45,13 @@ import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 
 const ALL_SUBJECTS = Array.from(new Set(Object.values(schoolSubjects).flat())).sort();
 
+// Derive a login email from a staff name when none is supplied:
+// "Obi Kalu" -> obikalu@springschool.com (kept lowercase, alnum + dots only).
+const deriveEmail = (name) => {
+  const base = String(name || "").toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9.]/g, "");
+  return base ? `${base}@springschool.com` : "";
+};
+
 // Designation is a fixed pick-list (no free text) so records stay comparable
 // across the directory, filters and reports. Legacy values that predate this
 // list are preserved at edit time via a fallback option in the field below.
@@ -427,6 +434,14 @@ export default function StaffAccounts() {
   const doSave = async () => {
     setSaving(true);
     try {
+      // When no email was typed, derive it from the name (create path).
+      let emailForSave = form.email;
+      if (!emailForSave && form.name) emailForSave = deriveEmail(form.name);
+      if (!emailForSave) {
+        toast.error("NAME is required");
+        return;
+      }
+
       let picPath = form.profile_pic;
       if (picFile) {
         picPath = await uploadPic(picFile);
@@ -452,6 +467,7 @@ export default function StaffAccounts() {
       delete profileFields.assignments;
       const profile = {
         ...profileFields,
+        email: emailForSave,
         subjects: derivedSubjects,
         class_assigned: formCls || "",
         profile_pic: picPath,
@@ -527,8 +543,8 @@ export default function StaffAccounts() {
   };
 
   const handleSave = () => {
-    if (!form.name.trim() || !form.email.trim()) {
-      toast.error("NAME and EMAIL are required");
+    if (!form.name.trim()) {
+      toast.error("NAME is required");
       return;
     }
     askConfirm({
@@ -976,7 +992,19 @@ export default function StaffAccounts() {
           <div className="ap-form-grid">
             <div className="ap-field">
               <label className="ap-label">Full Name *</label>
-              <input className="ap-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Mrs. Jane Doe" />
+              <input
+                className="ap-input"
+                value={form.name}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  // Auto-derive the login email from the name while creating
+                  // (only until the admin types an email of their own).
+                  const next = { ...form, name: v };
+                  if (!editing && !form.email) next.email = deriveEmail(v);
+                  setForm(next);
+                }}
+                placeholder="e.g. Mrs. Jane Doe"
+              />
             </div>
             <div className="ap-field">
               <label className="ap-label">Sex</label>
@@ -1038,8 +1066,12 @@ export default function StaffAccounts() {
             </div>
             <div className="ap-field">
               <label className="ap-label">Email *</label>
-              <input className="ap-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="staff@jmisschool.edu.ng" disabled={!!editing} />
-              {editing && <span className="ap-hint">Login email is fixed here — the staff member can replace it themselves on their portal Profile page. Staff can also always sign in with their full name.</span>}
+              <input className="ap-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="obikalu@springschool.com" />
+              {editing ? (
+                <span className="ap-hint">Login email can be changed here. Changing it also updates the teacher-access record for this staff member to the new email.</span>
+              ) : (
+                <span className="ap-hint">Left blank, the login email is derived from the full name (e.g. Obi Kalu → obikalu@springschool.com). Staff can also always sign in with their full name.</span>
+              )}
             </div>
             <div className="ap-field">
               <label className="ap-label">Phone Number</label>
