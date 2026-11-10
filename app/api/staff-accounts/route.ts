@@ -39,54 +39,121 @@ export async function POST(request: Request) {
     }
 
     const tempPassword = generateTempPassword();
-    const { data: created, error: createErr } = await admin.auth.admin.createUser({
-      email: derivedEmail,
-      password: tempPassword,
-      email_confirm: true,
-      user_metadata: { full_name: name, role: 'staff' },
-    });
-    if (createErr || !created?.user) {
-      return NextResponse.json({ error: 'Failed to create portal login: ' + (createErr?.message || 'unknown error') }, { status: 500 });
+
+    // Supabase Auth can intermittently fail to persist the auth user
+    // ("Database error creating new user"). Retry with backoff so a transient
+    // auth glitch does not block staff creation. createUser may either return an
+    // error object or throw, so each attempt is wrapped in try/catch. Client
+    // errors such as "email already registered" are not retried.
+    type CreateUserData = Awaited<ReturnType<typeof admin.auth.admin.createUser>>['data'];
+    let created: CreateUserData = { user: null };
+    let createErr: { status?: number; message?: string } | null = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const res = await admin.auth.admin.createUser({
+          email: derivedEmail,
+          password: tempPassword,
+          email_confirm: true,
+          user_metadata: { full_name: name, role: 'staff' },
+        });
+        created = res.data; createErr = res.error;
+      } catch (thrown) {
+        createErr = thrown as { status?: number; message?: string };
+        created = { user: null };
+      }
+      if (!createErr && created?.user) break;
+      const status = createErr && (createErr as { status?: number }).status;
+      const isClientError = status != null && status >= 400 && status < 500;
+      if (isClientError) break;
+      if (attempt < 4) {
+        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      }
     }
 
-    const { data: staffRow, error: insertErr } = await admin
-      .from('spring_staff')
-      .insert({
-        name,
-        sex: sex || null,
-        address: address || null,
-        class_assigned: class_assigned || null,
-        designation: designation || null,
-        department: department || 'Academic',
-        subjects: Array.isArray(subjects) ? subjects : subjects ? [subjects] : [],
+    let staffRow;
+    let insertErr;
+    let portalLoginCreated = false;
+
+    if (!createErr && created?.user) {
+      portalLoginCreated = true;
+      const insertRes = await admin
+        .from('spring_staff')
+        .insert({
+          name,
+          sex: sex || null,
+          address: address || null,
+          class_assigned: class_assigned || null,
+          designation: designation || null,
+          department: department || 'Academic',
+          subjects: Array.isArray(subjects) ? subjects : subjects ? [subjects] : [],
+          email: derivedEmail,
+          phone: phone || null,
+          profile_pic: profile_pic || null,
+          // DATE column: only a real YYYY-MM-DD value is written, anything the
+          // admin left blank stays null.
+          date_of_appointment: /^\d{4}-\d{2}-\d{2}$/.test(String(date_of_appointment || '')) ? date_of_appointment : null,
+          auth_user_id: created.user.id,
+          status: 'active',
+        })
+        .select('*')
+        .single();
+      staffRow = insertRes.data; insertErr = insertRes.error;
+      if (insertErr) {
+        // roll back the orphaned auth user so retries are clean
+        try { await admin.auth.admin.deleteUser(created.user.id); } catch { /* best effort */ }
+        return NextResponse.json({ error: 'Failed to save staff record: ' + insertErr.message }, { status: 500 });
+      }
+    } else {
+      // Supabase Auth is persistently unavailable. Still create the staff record
+      // so the staff member exists; the portal login can be added later via the
+      // reset-password/create-login flow once auth recovers.
+      console.error('staff-accounts createUser failed after retries:', {
         email: derivedEmail,
-        phone: phone || null,
-        profile_pic: profile_pic || null,
-        // DATE column: only a real YYYY-MM-DD value is written, anything the
-        // admin left blank stays null.
-        date_of_appointment: /^\d{4}-\d{2}-\d{2}$/.test(String(date_of_appointment || '')) ? date_of_appointment : null,
-        auth_user_id: created.user.id,
-        status: 'active',
-      })
-      .select('*')
-      .single();
-    if (insertErr) {
-      // roll back the orphaned auth user so retries are clean
-      try { await admin.auth.admin.deleteUser(created.user.id); } catch { /* best effort */ }
-      return NextResponse.json({ error: 'Failed to save staff record: ' + insertErr.message }, { status: 500 });
+        status: createErr?.status,
+        message: createErr?.message,
+        error: createErr,
+      });
+      const insertRes = await admin
+        .from('spring_staff')
+        .insert({
+          name,
+          sex: sex || null,
+          address: address || null,
+          class_assigned: class_assigned || null,
+          designation: designation || null,
+          department: department || 'Academic',
+          subjects: Array.isArray(subjects) ? subjects : subjects ? [subjects] : [],
+          email: derivedEmail,
+          phone: phone || null,
+          profile_pic: profile_pic || null,
+          date_of_appointment: /^\d{4}-\d{2}-\d{2}$/.test(String(date_of_appointment || '')) ? date_of_appointment : null,
+          auth_user_id: null,
+          status: 'active',
+        })
+        .select('*')
+        .single();
+      staffRow = insertRes.data; insertErr = insertRes.error;
+      if (insertErr) {
+        return NextResponse.json({ error: 'Failed to save staff record: ' + insertErr.message }, { status: 500 });
+      }
     }
 
     // Record the issued password for the developer-only column. Best effort:
     // the login already works, so a credential-store hiccup must not fail the
     // create (the password is still shown in the response).
-    await saveStaffCredential(admin, {
-      staffId: staffRow.id,
-      email: derivedEmail,
-      password: tempPassword,
-      setBy: caller.email,
-    });
+    if (portalLoginCreated) {
+      await saveStaffCredential(admin, {
+        staffId: staffRow.id,
+        email: derivedEmail,
+        password: tempPassword,
+        setBy: caller.email,
+      });
+    }
 
-    return NextResponse.json({ staff: staffRow, tempPassword: tempPassword });
+    return NextResponse.json({
+      staff: staffRow,
+      ...(portalLoginCreated ? { tempPassword: tempPassword } : { warning: 'Supabase Auth was unavailable — portal login not created yet. Use "Create portal login" on this staff member once auth recovers.' }),
+    });
   } catch (error: any) {
     console.error('staff-accounts POST error:', error);
     return NextResponse.json({ error: error.message || 'Request failed' }, { status: 500 });
