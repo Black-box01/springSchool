@@ -471,7 +471,7 @@ Token: ${student.token}`;
               <p className="ap-sub">Enrol a student with their details and passport photo.</p>
             </div>
           </div>
-          {userAuth && userAuth.some && userAuth.some((auth) => auth.email === user?.user_metadata?.email) ? (
+          {user && (isDevUser || (userAuth && userAuth.some((auth) => auth.email === user?.user_metadata?.email))) ? (
             <>
               <form>
                 <div className="ap-card">
