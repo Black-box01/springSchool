@@ -383,7 +383,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
               <NavItem href="/lesson_plans" icon={RiDraftLine} label="Lesson Plans" active={isActive("/lesson_plans")} collapsed={collapsed} />
               <NavItem href="/notes" icon={RiBookOpenLine} label="E-Notes" active={isActive("/notes")} collapsed={collapsed} />
               <NavItem href="/assignments" icon={RiFileTextLine} label="Assignments" active={isActive("/assignments")} collapsed={collapsed} />
-              <NavItem href="/assignment_submissions" icon={RiInboxLine} label="Assignment Submissions" active={isActive("/assignment_submissions")} collapsed={collapsed} />
+              <NavItem href="/assignment_submissions" icon={RiArchiveStackLine} label="Assignment Submissions" active={isActive("/assignment_submissions")} collapsed={collapsed} />
 
               {/* Administration – Attendance Records + Settings are visible to
                   every admin; the sensitive tools (Data Tools, Audit Logs, ID
