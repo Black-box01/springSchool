@@ -153,15 +153,18 @@ export default function FullStudent() {
     initializeData();
   }, [router]);
 
-  const isAdminUser = !!(userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email));
-  // Dev emails are hard-coded fallbacks (authUtils) so token columns work even if devauth is empty
-  const isDevUser = !!(
-    DEV_EMAILS.includes((user?.user_metadata?.email || "").toLowerCase()) ||
-    DEV_EMAILS.includes((user?.email || "").toLowerCase()) ||
-    (devAuth && devAuth.some && (
-      devAuth.some(auth => auth.email === user?.user_metadata?.email) ||
-      devAuth.some(auth => auth.email === user?.email)
-    ))
+  // Single normalised identity for role checks. Using both the metadata email and
+  // the auth email (trimmed + lower-cased) avoids misclassifying an account whose
+  // metadata email differs in case or is empty.
+  const myEmail = String(user?.user_metadata?.email || user?.email || "").trim().toLowerCase();
+  // Admin = listed in spring_userauth. Ignore blank rows and compare case-insensitively.
+  const isAdminUser = !!myEmail && !!userauth?.some
+    && userauth.some((auth) => String(auth?.email || "").trim().toLowerCase() === myEmail);
+  // Developer / super-admin = hard-coded fallback list or the devauth table. A blank
+  // devauth row must never match an empty/missing email, so require myEmail to be set.
+  const isDevUser = !!myEmail && (
+    DEV_EMAILS.map((e) => e.toLowerCase()).includes(myEmail) ||
+    (!!devAuth?.some && devAuth.some((auth) => String(auth?.email || "").trim().toLowerCase() === myEmail))
   );
 
   // Call a service-role API route with the signed-in admin's bearer token.
@@ -734,7 +737,7 @@ Student Class: ${studentData.class}`;
                           <RiLoginBoxLine /> Sign in
                         </button>
                       )}{" "}
-                      {isAdminUser ? (
+                      {(isAdminUser || isDevUser) ? (
                         <>
                           <button onClick={() => handleEditClick(student)} className="fs-btn edit">
                             <RiEdit2Line /> Edit
@@ -744,7 +747,7 @@ Student Class: ${studentData.class}`;
                           </button>
                         </>
                       ) : (
-                        !isDevUser && <span className="fs-muted">—</span>
+                        <span className="fs-muted">—</span>
                       )}
                     </td>
                   </tr>
