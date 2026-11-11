@@ -12,7 +12,7 @@ import { supabase } from "../supabaseClient.js";
 import { logAction } from "../api/auditLog.js";
 import { toast } from "react-toastify";
 import {
-  RiInboxLine,
+  RiFileTextLine,
   RiSearchLine,
   RiRefreshLine,
   RiCheckLine,
@@ -174,7 +174,7 @@ export default function AssignmentSubmissions() {
     <div>
       <div className="ap-head">
         <div>
-          <h1 className="ap-title"><span className="ap-title-ic"><RiInboxLine /></span>Assignment Submissions</h1>
+          <h1 className="ap-title"><span className="ap-title-ic"><RiFileTextLine /></span>Assignment Submissions</h1>
           <p className="ap-sub">Student work submitted against every class/subject assignment in the school.</p>
         </div>
         <div className="ap-actions">
