@@ -96,6 +96,7 @@ const emptyForm = {
   name: "", sex: "", address: "", class_assigned: "", designation: "",
   department: "Academic", subjects: [], assignments: [], email: "", phone: "", profile_pic: "",
   date_of_appointment: "",
+  admission_number: "",
   can_edit_cbt_scores: false,
 };
 
@@ -1076,6 +1077,11 @@ export default function StaffAccounts() {
             <div className="ap-field">
               <label className="ap-label">Phone Number</label>
               <input className="ap-input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="080..." />
+            </div>
+            <div className="ap-field">
+              <label className="ap-label">Admission Number</label>
+              <input className="ap-input" value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value })} placeholder="e.g. SPR-001" />
+              <span className="ap-hint">The admission number the school assigns to this staff member (distinct from staff no.). Shown on their portal Profile page.</span>
             </div>
             <div className="ap-field" style={{ gridColumn: "1 / -1" }}>
               <label className="ap-label">Address</label>

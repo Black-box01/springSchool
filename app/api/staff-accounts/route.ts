@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { name, sex, address, class_assigned, designation, department, subjects, email, phone, profile_pic, date_of_appointment } = body || {};
+    const { name, sex, address, class_assigned, designation, department, subjects, email, phone, profile_pic, date_of_appointment, admission_number } = body || {};
 
     if (!name) {
       return NextResponse.json({ error: 'NAME is required' }, { status: 400 });
@@ -92,6 +92,7 @@ export async function POST(request: Request) {
           // DATE column: only a real YYYY-MM-DD value is written, anything the
           // admin left blank stays null.
           date_of_appointment: /^\d{4}-\d{2}-\d{2}$/.test(String(date_of_appointment || '')) ? date_of_appointment : null,
+          admission_number: admission_number || null,
           auth_user_id: created.user.id,
           status: 'active',
         })
