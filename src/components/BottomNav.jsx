@@ -31,6 +31,7 @@ import {
   RiShieldKeyholeLine,
   RiRocketLine,
   RiLogoutBoxRLine,
+  RiBriefcaseLine,
 } from "react-icons/ri";
 
 // Navigation shown to everyone who can reach the dashboard. Because the sidebar
@@ -57,6 +58,8 @@ const MAIN_NAV = [
   { path: "/lesson_plans", icon: RiDraftLine, label: "Lessons" },
   { path: "/notes", icon: RiBookOpenLine, label: "E-Notes" },
   { path: "/assignments", icon: RiFileTextLine, label: "Assignments" },
+  { path: "/assignment_submissions", icon: RiArchiveStackLine, label: "Submissions" },
+  { path: "/staff_attendance", icon: RiBriefcaseLine, label: "Staff Attendance" },
 ];
 
 // Sensitive tools – visible only to super_admins (developers).
