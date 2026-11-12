@@ -23,9 +23,8 @@ import { requireAdminCaller, serviceClient } from '@/src/utils/serverAdminAuth';
 
 // Canonical class label — mirrors src/utils/classOptions.js (server copy).
 const CLASS_OPTIONS = [
-  'Creche', 'PreNursery1', 'PreNursery2', 'Nursery 1', 'Nursery 2',
+  'Creche', 'PreNursery1', 'PreNursery2', 'Nursery 1', 'Nursery 2', 'Nursery 3',
   'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6',
-  'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12',
 ];
 const BY_KEY = new Map(CLASS_OPTIONS.map((c) => [c.toLowerCase().replace(/[^a-z0-9]/g, ''), c]));
 function canonClass(value: unknown): string {

@@ -327,111 +327,12 @@ export const schoolSubjects = {
     "Christian Religious Knowledge",
     "Music",
     "Handwriting"
-  ],
-  year7: [
-    "Physics",
-    "Chemistry",
-    "Intermediate Science",
-    "Physical and Health Education",
-    "Business Studies",
-    "Biology",
-    "Digital technology",
-    "Social and Citizenship studies",
-    "Agriculture Studies",
-    "Literature",
-    "Cultural and creative arts",
-    "Mathematics",
-    "Fashion & Garment making",
-    "Christian Religious Knowledge",
-    "Nigerian History",
-    "English",
-    "Music",
-    "Handwriting",
-    "Diction",
-  ],
-  year8: [
-    "Physics",
-    "Chemistry",
-    "Basic Technology",
-    "Basic Science",
-    "Intermediate Science",
-    "Physical and Health Education",
-    "Business Studies",
-    "Biology",
-    "Information & Communication Technology",
-    "Social Studies",
-    "Agriculture Studies",
-    "Literature",
-    "Cultural and creative arts",
-    "Mathematics",
-    "Fashion & Garment making",
-    "Christian Religious Knowledge",
-    "History",
-    "English",
-    "Music",
-    "Handwriting",
-    "Diction",
-    "Civic Education",
-    "Home Economics",
-  ],
-  year9: [
-    "Physics",
-    "Chemistry",
-    "Basic Technology",
-    "Basic Science",
-    "Intermediate Science",
-    "Physical and Health Education",
-    "Business Studies",
-    "Biology",
-    "Information & Communication Technology",
-    "Social Studies",
-    "Agriculture Studies",
-    "Literature",
-    "Cultural and creative arts",
-    "Mathematics",
-    "Fashion & Garment making",
-    "Christian Religious Knowledge",
-    "History",
-    "English",
-    "Music",
-    "Handwriting",
-    "Diction",
-    "Civic Education",
-    "Home Economics",
   ]
 };
 
-// Senior secondary (Year 10-12) teach one shared subject set. Declared once
-// and aliased, so both subjectsForClass() and the direct
-// schoolSubjects[key] lookups used by the student/website/offline copies
-// resolve for every class in CLASS_OPTIONS.
-schoolSubjects.year10 = [
-  "Government",
-  "Accounting",
-  "Biology",
-  "Digital technology",
-  "Citizenship and heritage studies",
-  "Physics",
-  "Literature",
-  "Economics",
-  "Mathematics",
-  "Fashion & Garment making",
-  "Christian Religious Knowledge",
-  "Geography",
-  "Nigerian History",
-  "English",
-  "Chemistry",
-  "Handwriting",
-  "Diction",
-];
-schoolSubjects.year11 = schoolSubjects.year10;
-schoolSubjects.year12 = schoolSubjects.year10;
-
-
-// Coding & Robotics are offered across the whole school (Creche → Year 12), so
+// Coding & Robotics are offered across the whole school (Creche → Year 6), so
 // every class subject picker must surface them. Append to each distinct class
-// list (Set over the values dedupes the shared year10/11/12 === year9 reference
-// so they are added once, and keeps ALL_SUBJECTS consistent since it flattens
+// list (Set over the values keeps ALL_SUBJECTS consistent since it flattens
 // these same arrays). Specific-student enrolment is still controlled per class
 // via the staff assignment cohort picker (student_ids), which gates exams/tests
 // and result-card display.

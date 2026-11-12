@@ -31,9 +31,6 @@ const FEE_GROUPS = [
       ['year4', 'Year 4 School Fee', 'number'],
       ['year5', 'Year 5 School Fee', 'number'],
       ['year6', 'Year 6 School Fee', 'number'],
-      ['year7', 'Year 7 School Fee', 'number'],
-      ['year8', 'Year 8 School Fee', 'number'],
-      ['year9', 'Year 9 School Fee', 'number'],
       ['clubFee', 'Club Fee', 'number'],
     ],
   },
@@ -60,9 +57,6 @@ const FEE_GROUPS = [
       ['year4textbook', 'Year 4 Textbook', 'text'],
       ['year5textbook', 'Year 5 Textbook', 'text'],
       ['year6textbook', 'Year 6 Textbook', 'text'],
-      ['year7textbook', 'Year 7 Textbook', 'text'],
-      ['year8textbook', 'Year 8 Textbook', 'text'],
-      ['year9textbook', 'Year 9 Textbook', 'text'],
     ],
   },
   {
@@ -73,9 +67,6 @@ const FEE_GROUPS = [
       ['nurseryexercisebook', 'Nursery Exercise Book', 'text'],
       ['yearexercisebook', 'Year Exercise Book', 'text'],
       ['year6exercisebook', 'Year 6 Exercise Book', 'text'],
-      ['year7exercisebook', 'Year 7 Exercise Book', 'text'],
-      ['year8exercisebook', 'Year 8 Exercise Book', 'text'],
-      ['year9exercisebook', 'Year 9 Exercise Book', 'text'],
     ],
   },
   {
@@ -92,7 +83,7 @@ const FEE_GROUPS = [
   },
 ];
 
-const EMPTY_NEW_FEE = { creche: '', prenursery1: '', prenursery2: '', nursery1: '', nursery2: '', year1: '', year2: '', year3: '', year4: '', year5: '', year6: '', year7: '', year8: '', year9: '', clubFee: '', prenursery1uniform: '', prenursery2uniform: '', nurseryuniform: '', yearuniform: '', partyfee: '', prenursery1textbook: '', prenursery2textbook: '', nursery1textbook: '', nursery2textbook: '', year1textbook: '', year2textbook: '', year3textbook: '', year4textbook: '', year5textbook: '', year6textbook: '', year7textbook: '', year8textbook: '', year9textbook: '', prenursery1exercisebook: '', prenursery2exercisebook: '', nurseryexercisebook: '', yearexercisebook: '', year6exercisebook: '', year7exercisebook: '', year8exercisebook: '', year9exercisebook: '', excursionfees: '', admissionForm: '', tuitionFee: '', learningResources: '', lessonFee: '', afterSchoolCare: '', busFee: '' };
+const EMPTY_NEW_FEE = { creche: '', prenursery1: '', prenursery2: '', nursery1: '', nursery2: '', year1: '', year2: '', year3: '', year4: '', year5: '', year6: '', clubFee: '', prenursery1uniform: '', prenursery2uniform: '', nurseryuniform: '', yearuniform: '', partyfee: '', prenursery1textbook: '', prenursery2textbook: '', nursery1textbook: '', nursery2textbook: '', year1textbook: '', year2textbook: '', year3textbook: '', year4textbook: '', year5textbook: '', year6textbook: '', prenursery1exercisebook: '', prenursery2exercisebook: '', nurseryexercisebook: '', yearexercisebook: '', year6exercisebook: '', excursionfees: '', admissionForm: '', tuitionFee: '', learningResources: '', lessonFee: '', afterSchoolCare: '', busFee: '' };
 
 export default function TermlyFees() {
     const [user, setUser] = useState();
