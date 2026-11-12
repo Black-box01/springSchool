@@ -29,6 +29,15 @@ import "../styles/FullStudent.css";
 const PASSPORT_PLACEHOLDER = "placeholder.png";
 const passportUrl = "https://btnatydmfunhwgoeguus.supabase.co/storage/v1/object/public/passport/";
 
+// Resolve a stored passport value to a display URL. The value is normally a
+// bare filename (older/other viewers may hold a full URL), so tolerate both.
+const studentPassportSrc = (raw) => {
+  const p = String(raw || "").trim();
+  if (!p) return `${passportUrl}${PASSPORT_PLACEHOLDER}`;
+  if (/^https?:\/\//i.test(p)) return p;
+  return `${passportUrl}${p}`;
+};
+
 const genderBadge = (sex) => {
   const s = (sex || "").toLowerCase();
   if (s.startsWith("m")) return "male";
@@ -594,9 +603,9 @@ Student Class: ${studentData.class}`;
 
   // Passport src shown in the editor, reflecting pending upload/remove
   const editorPassportSrc =
-    passportRemoved ? `${passportUrl}${PASSPORT_PLACEHOLDER}`
+    passportRemoved ? studentPassportSrc("")
       : newPassportFile ? URL.createObjectURL(newPassportFile)
-        : `${passportUrl}${editingStudent?.passport || PASSPORT_PLACEHOLDER}`;
+        : studentPassportSrc(editingStudent?.passport);
 
   if (loading) {
     return (
@@ -710,10 +719,10 @@ Student Class: ${studentData.class}`;
                     <td>{index + 1}</td>
                     <td>
                       <img
-                        src={`${passportUrl}${student.passport || PASSPORT_PLACEHOLDER}`}
+                        src={studentPassportSrc(student.passport)}
                         alt={`${student.name}'s passport`}
                         className="fs-avatar"
-                        onClick={() => setEnlargedImage(`${passportUrl}${student.passport || PASSPORT_PLACEHOLDER}`)}
+                        onClick={() => setEnlargedImage(studentPassportSrc(student.passport))}
                       />
                     </td>
                     <td className="fs-name">{student.name}</td>

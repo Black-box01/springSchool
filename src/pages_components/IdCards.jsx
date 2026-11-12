@@ -353,8 +353,14 @@ const IdCards = () => {
     }
   };
 
-  const passportUrl = (file) =>
-    file ? supabase.storage.from("passport").getPublicUrl(file).data.publicUrl : "/logo.png";
+  const passportUrl = (file) => {
+    const f = String(file || "").trim();
+    if (!f) return "/logo.png";
+    // Students' passports are stored as a bare filename; tolerate legacy full
+    // URLs so any older row still renders instead of breaking.
+    if (/^https?:\/\//i.test(f)) return f;
+    return supabase.storage.from("passport").getPublicUrl(f).data.publicUrl;
+  };
 
   // Staff pics may be stored as full URLs (staff_passport bucket) or bare paths
   const staffPicUrl = (file) => {

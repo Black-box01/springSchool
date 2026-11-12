@@ -123,10 +123,10 @@ export default function NewStudent() {
       if (error) {
         throw error;
       } else {
-        const { data: { publicUrl } } = supabase.storage
-          .from("passport")
-          .getPublicUrl(fileName);
-        return publicUrl;
+        // Return the BARE filename: spring_student.passport stores filenames and
+        // every viewer (FullStudent, IdCards, student/staff portals) prepends the
+        // public bucket URL itself. Storing a full URL here breaks those viewers.
+        return fileName;
       }
     } catch (error) {
       console.error(error);
@@ -152,9 +152,9 @@ export default function NewStudent() {
   const handleStudentInput = async () => {
     setLoading(true);
     try {
-      let passportURL = null;
+      let passportFile = null;
       if (passport) {
-        passportURL = await uploadImage(passport);
+        passportFile = await uploadImage(passport);
       }
 
       const studentData = {
@@ -165,7 +165,8 @@ export default function NewStudent() {
         // Token is optional: only store it when one is supplied.
         token: studentToken || null,
         tokenCount: 0,
-        passport: passportURL || passportImage,
+        // Store the bare filename (matches FullStudent/IdCards/portal viewers).
+        passport: passportFile || null,
         user_id: user?.identities?.[0]?.identity_data?.full_name || user?.email || '',
       };
 
@@ -314,8 +315,8 @@ Parent Contact: ${parentContact}`;
         const student = studentEntries[i];
         const image = bulkImages[i];
         
-        // Upload image and get filename
-        let passportURL = null;
+        // Upload image and keep the BARE filename (viewers prepend the bucket URL).
+        let passportFile = null;
         if (image) {
           const fileExt = image.name.split(".").pop();
           const fileName = `${Date.now()}_${i}.${fileExt}`;
@@ -329,11 +330,7 @@ Parent Contact: ${parentContact}`;
             continue;
           }
           
-          // Get the public URL
-          const { data: { publicUrl } } = supabase.storage
-            .from("passport")
-            .getPublicUrl(fileName);
-          passportURL = publicUrl;
+          passportFile = fileName;
         }
         
         // Add student to database
@@ -342,7 +339,7 @@ Parent Contact: ${parentContact}`;
           // Token is optional: only store it when one is supplied.
           token: student.token || null,
           tokenCount: 0,
-          passport: passportURL,
+          passport: passportFile || null,
           user_id: user?.identities?.[0]?.identity_data?.full_name || user?.email || '',
         };
         
