@@ -318,7 +318,7 @@ const IdCards = () => {
     try {
       const { data, error } = await supabase
         .from("spring_staff")
-        .select("id, name, staff_no, sex, designation, department, profile_pic, passport_frame")
+        .select("id, name, admission_number, sex, designation, department, profile_pic")
         .neq("status", "blocked")
         .order("name");
       if (error) throw error;
@@ -336,7 +336,7 @@ const IdCards = () => {
     try {
       const { data, error } = await supabase
         .from("spring_student")
-        .select("id, name, class, sex, passport, passport_frame")
+        .select("id, name, class, sex, passport")
         .order("id")
         .range(p * PAGE_SIZE, p * PAGE_SIZE + PAGE_SIZE - 1);
       if (error) throw error;
@@ -604,7 +604,7 @@ const IdCards = () => {
     return staffList.filter(
       (s) =>
         (s.name || "").toLowerCase().includes(q) ||
-        (s.staff_no || "").toLowerCase().includes(q) ||
+        (s.admission_number || "").toLowerCase().includes(q) ||
         (s.designation || "").toLowerCase().includes(q)
     );
   }, [staffList, searchTerm]);
@@ -659,7 +659,7 @@ const IdCards = () => {
           <Form.Control
             type="text"
             size="sm"
-            placeholder={tab === "staff" ? "Search staff by name / staff no..." : "Search student by name..."}
+            placeholder={tab === "staff" ? "Search staff by name / admission number..." : "Search student by name..."}
             value={searchTerm}
             onChange={(e) => { setSearchTerm(e.target.value); setGridPage(0); }}
             style={{ width: 220 }}

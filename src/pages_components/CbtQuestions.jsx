@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import { supabase } from '../supabaseClient';
 import { isDevAccount } from "../utils/authUtils";
@@ -46,22 +46,12 @@ const allSubjects = Array.from(new Set(
   Object.values(schoolSubjects).flat()
 )).sort();
 
-// A question set is "archived" once it hasn't been updated for 2 months
-const isArchivedSet = (q) => {
-  const updatedDate = new Date(q.updated_at || q.created_at);
-  const twoMonthsAgo = new Date();
-  twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-  return updatedDate < twoMonthsAgo;
-};
-
-// Presentation metadata per session type (icons verified in react-icons/ri)
 const SESSION_TYPES = {
   objective: { label: 'Objective', icon: RiQuestionAnswerLine },
   completion: { label: 'Completion', icon: RiFileEditLine },
-  essay: { label: 'Essay', icon: RiFileTextLine },
+  essay: { label: 'Essay', icon: RiBookOpenLine }
 };
 
-// testing
 
 const CbtQuestions = () => {
   const [user, setUser] = useState();
@@ -93,6 +83,29 @@ const CbtQuestions = () => {
   const [sessionTypeFilter, setSessionTypeFilter] = useState(''); // Filter by session type
   const [showArchived, setShowArchived] = useState(false); // Toggle archived items
   const [newMaxScore, setNewMaxScore] = useState(''); // Marks this paper is worth
+
+  // State for current academic term
+  const [currentTerm, setCurrentTerm] = useState('');
+  const [currentSession, setCurrentSession] = useState('');
+
+  // Fetch current academic term from settings
+  useEffect(() => {
+    const fetchSettings = async () => {
+      const { data } = await supabase.from('spring_settings').select('session, term').limit(1);
+      if (data && data[0]) {
+        setCurrentSession(data[0].session);
+        setCurrentTerm(data[0].term);
+      }
+    };
+    fetchSettings();
+  }, []);
+
+  // Memoized archive check function - check if question is from previous term
+  const isArchivedSet = useCallback((q) => {
+    if (!currentTerm) return false; // Wait for settings fetch
+    if (!q.term) return false; // Unspecified terms treated as current to avoid accidental archiving
+    return q.term.trim().toLowerCase() !== currentTerm.trim().toLowerCase();
+  }, [currentTerm]);
   // const [adminEmail, setAdminEmail] = useState(''); // State for admin email - Unused
 
   // Section the paper feeds and the marks that section can hold, so the editor can
@@ -1126,9 +1139,9 @@ ${questionsList}`;
               aria-label="Term filter"
             >
               <option value="">All Terms</option>
-              <option value="First Term">First Term</option>
-              <option value="Second Term">Second Term</option>
-              <option value="Third Term">Third Term</option>
+              <option value="1st Term">1st Term</option>
+              <option value="2nd Term">2nd Term</option>
+              <option value="3rd Term">3rd Term</option>
             </Form.Select>
             <Form.Select
               value={sessionTypeFilter}
@@ -1233,7 +1246,12 @@ ${questionsList}`;
           ) : (
             <div className="cbtq-grid">
               {visibleQuestions.map((question, index) => {
-                const typeMeta = SESSION_TYPES[question.sessionType] || SESSION_TYPES.objective;
+                const SESSION_TYPES = {
+  objective: { label: 'Objective', icon: RiQuestionAnswerLine },
+  completion: { label: 'Completion', icon: RiFileEditLine },
+  essay: { label: 'Essay', icon: RiBookOpenLine }
+};
+const typeMeta = SESSION_TYPES[question.sessionType] || SESSION_TYPES.objective;
                 const TypeIcon = typeMeta.icon;
                 return (
                   <div className="cbtq-card" key={index}>
@@ -1327,7 +1345,7 @@ ${questionsList}`;
         <Modal.Header className="cbtq-modal-head" closeButton closeVariant="white">
           <Modal.Title>
             <div className="t">{isEditing ? 'Edit Question Set' : 'Add New Question Set'}</div>
-            <div className="s">{(SESSION_TYPES[sessionType] || SESSION_TYPES.objective).label} session · set the details, then build the questions</div>
+            <div className="s">{SESSION_TYPES[sessionType]?.label || SESSION_TYPES.objective.label} session · set the details, then build the questions</div>
           </Modal.Title>
         </Modal.Header>
         <Modal.Body className="cbtq-modal-body">
@@ -1393,12 +1411,12 @@ ${questionsList}`;
                 value={newTerm}
                     onChange={(e) => setNewTerm(e.target.value)}
                     className="form-control"
-                
+
               >
                 <option value="">Select term</option>
-                <option value="First Term">First Term</option>
-                <option value="Second Term">Second Term</option>
-                <option value="Third Term">Third Term</option>
+                <option value="1st Term">1st Term</option>
+                <option value="2nd Term">2nd Term</option>
+                <option value="3rd Term">3rd Term</option>
               </Form.Select>
             </Form.Group>
             <Form.Group controlId="formDuration">
@@ -1664,7 +1682,7 @@ ${questionsList}`;
             <Modal.Title>
               <div className="t">Select Question Entry Method</div>
               <div className="s">
-                {(SESSION_TYPES[sessionType] || SESSION_TYPES.objective).label} session — how would you like to add questions?
+                {SESSION_TYPES[sessionType]?.label || SESSION_TYPES.objective.label} session — how would you like to add questions?
               </div>
             </Modal.Title>
           </Modal.Header>

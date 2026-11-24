@@ -37,7 +37,7 @@ const CLASSES = CLASS_OPTIONS;
 // Every subject the school teaches (union of all class subject lists).
 const ALL_SUBJECTS = Array.from(new Set(Object.values(schoolSubjects).flat())).sort();
 
-const TERMS = ["First Term", "Second Term", "Third Term"];
+const TERMS = ["1st Term", "2nd Term", "3rd Term"];
 
 // Admin / academic-office view of lesson plans: create or edit plans in the
 // school's paper format, review submissions (approve / mark revision), delete
@@ -70,9 +70,11 @@ export default function AdminLessonPlans() {
     load();
   }, []);
 
+  const [termFilter, setTermFilter] = useState("");
+
   const load = () => {
-    setLoading(true);
-    listPlans()
+    setLoading(true)
+    listPlans(termFilter)
       .then(setRows)
       .catch((e) => toast.error("Could not load lesson plans: " + e.message))
       .finally(() => setLoading(false));
@@ -195,6 +197,10 @@ export default function AdminLessonPlans() {
         <select className="ap-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="">All statuses</option>
           {REVIEW_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select className="ap-input" value={termFilter} onChange={(e) => setTermFilter(e.target.value)}>
+          <option value="">All terms</option>
+          {"1st Term", "2nd Term", "3rd Term".map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
 

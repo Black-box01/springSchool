@@ -55,14 +55,18 @@ export function normalize(row) {
   return { ...row, steps: steps.map((s) => ({ step: s.step || "", time: s.time || "", teacher: s.teacher || "", student: s.student || "" })) };
 }
 
-export async function listPlans() {
+export async function listPlans(term) {
   const { data, error } = await supabase
     .from(TABLE)
     .select("*")
     .order("updated_at", { ascending: false })
     .limit(500);
   if (error) throw error;
-  return (data || []).map(normalize);
+  let plans = (data || []).map(normalize);
+  if (term) {
+    plans = plans.filter((p) => p.term === term);
+  }
+  return plans;
 }
 
 export async function getPlan(id) {

@@ -71,14 +71,16 @@ export const NavbarComponent = () => {
       {['md'].map((expand) => (
         <Navbar key={expand} expand={expand} className="bg-body-tertiary mb-3 px-5" fixed="top">
           <Container fluid>
-            <Navbar.Brand href="#">
-              <img 
-                src={logo}
-                alt="School Logo" 
-                className="img-fluid"
-                style={{ width: '50px', height: '50px', padding: 0, cursor: 'pointer', borderRadius: '100px' }}
-                onClick={refreshPage}
-              />
+            <Navbar.Brand href="#" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ position: 'relative', display: 'inline-block' }}>
+                <img
+                  src={logo}
+                  alt="School Logo"
+                  className="img-fluid"
+                  style={{ width: '50px', height: '50px', padding: 0, cursor: 'pointer', borderRadius: '100px' }}
+                  onClick={refreshPage}
+                />
+              </div>
               {/* <FaSync onClick={refreshPage} style={{ cursor: 'pointer', marginLeft: '8px' }} /> */}
             </Navbar.Brand>
             <Navbar.Toggle aria-controls={`offcanvasNavbar-expand-${expand}`} />

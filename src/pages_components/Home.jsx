@@ -18,6 +18,7 @@ import {
 } from "react-icons/ri";
 import CardComponent from "../components/Card";
 import GraphComponent from "../components/GraphComponent";
+import DashboardNotificationCard from "../components/DashboardNotificationCard";
 import { Col, Row } from "react-bootstrap";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -497,6 +498,9 @@ export const Home = () => {
             />
           </Col>
         )}
+        <Col xs={12} sm={6} xl>
+          <DashboardNotificationCard />
+        </Col>
       </Row>
 
       {/* Today's attendance – prominent feature panel */}

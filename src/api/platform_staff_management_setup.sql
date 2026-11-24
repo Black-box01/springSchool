@@ -10,10 +10,11 @@
 
 -- ---------------------------------------------------------------------
 -- 1) spring_staff — add the full profile fields the admin creates
---    (NAME, SEX, STAFF NO (auto), ADDRESS, CLASS, DESIGNATION, SUBJECT,
---     EMAIL, PHONE NUMBER, PROFILE PIC) plus portal linkage.
+--    (NAME, SEX, ADDRESS, CLASS, DESIGNATION, SUBJECT,
+--     EMAIL, PHONE NUMBER, PROFILE PIC, ADMISSION NUMBER) plus portal linkage.
+--    staff_no has been replaced by admission_number.
 -- ---------------------------------------------------------------------
-ALTER TABLE spring_staff ADD COLUMN IF NOT EXISTS staff_no TEXT UNIQUE;
+
 ALTER TABLE spring_staff ADD COLUMN IF NOT EXISTS sex TEXT;
 ALTER TABLE spring_staff ADD COLUMN IF NOT EXISTS address TEXT;
 ALTER TABLE spring_staff ADD COLUMN IF NOT EXISTS class_assigned TEXT;      -- display class (homeroom)
@@ -25,40 +26,22 @@ ALTER TABLE spring_staff ADD COLUMN IF NOT EXISTS auth_user_id UUID;        -- S
 ALTER TABLE spring_staff ADD COLUMN IF NOT EXISTS qr_payload TEXT;          -- {"staffId":..,"name":..,"role":..}
 -- status semantics widen: 'active' | 'suspended' | 'blocked' (legacy 'inactive' tolerated)
 
--- Auto-generate STAFF NO like JMI-0001
-CREATE SEQUENCE IF NOT EXISTS spring_staff_no_seq START 1;
+-- Admission number: manually assigned by administrator, distinct from staff_no/login email
+ALTER TABLE spring_staff ADD COLUMN IF NOT EXISTS admission_number TEXT;
 
-CREATE OR REPLACE FUNCTION spring_staff_set_defaults()
-RETURNS TRIGGER AS $$
-BEGIN
-  IF NEW.staff_no IS NULL OR NEW.staff_no = '' THEN
-    NEW.staff_no := 'JMI-' || lpad(nextval('spring_staff_no_seq')::text, 4, '0');
-  END IF;
-  IF NEW.qr_payload IS NULL OR NEW.qr_payload = '' THEN
-    NEW.qr_payload := jsonb_build_object(
-      'staffId', COALESCE(NEW.id::text, ''),
-      'name', COALESCE(NEW.name, ''),
-      'role', COALESCE(NEW.designation, 'Staff')
-    )::text;
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-DROP TRIGGER IF EXISTS trg_spring_staff_defaults ON spring_staff;
-CREATE TRIGGER trg_spring_staff_defaults
-  BEFORE INSERT ON spring_staff
-  FOR EACH ROW EXECUTE FUNCTION spring_staff_set_defaults();
-
-CREATE INDEX IF NOT EXISTS idx_spring_staff_email ON spring_staff(lower(email));
-CREATE INDEX IF NOT EXISTS idx_spring_staff_auth_user ON spring_staff(auth_user_id);
+-- Optional uniqueness: a staff admission number should identify one person.
+-- Uncomment the next line ONLY if your school guarantees every admission
+-- number is unique and no NULLs will be inserted for existing rows.
+-- CREATE UNIQUE INDEX IF NOT EXISTS uq_staff_admission_number ON spring_staff (admission_number);
 
 -- ---------------------------------------------------------------------
--- 2) spring_staff_assignments — which class/subject each staff member owns.
---    subject NULL + assignment_type='class_teacher' => whole class.
---    Drives every scoping rule in the staff portal.
+-- 2) spring_staff_assignments — recreate table to align with refactor
+--    This section drops and recreates the assignments table cleanly.
 -- ---------------------------------------------------------------------
+
+-- Drop the table entirely (handles any constraints, indexes, etc. via CASCADE)
 DROP TABLE IF EXISTS spring_staff_assignments CASCADE;
+
 CREATE TABLE spring_staff_assignments (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   staff_id UUID NOT NULL REFERENCES spring_staff(id) ON DELETE CASCADE,

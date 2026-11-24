@@ -60,7 +60,7 @@ const VIEWS = [
 // subject of that class, a subject_teacher row unlocks only that subject.
 export default function StaffAssignments() {
   const [rows, setRows] = useState([]);
-  const [staffMap, setStaffMap] = useState({});   // id -> { name, staff_no, designation }
+  const [staffMap, setStaffMap] = useState({});   // id -> { name, admission_number, designation }
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [session, setSession] = useState("");
@@ -114,7 +114,7 @@ export default function StaffAssignments() {
     try {
       const [assignRes, staffRes] = await Promise.all([
         supabase.from("spring_staff_assignments").select("*").order("created_at", { ascending: false }).limit(2000),
-        supabase.from("spring_staff").select("id, name, staff_no, designation").order("name", { ascending: true }),
+        supabase.from("spring_staff").select("id, name, admission_number, designation").order("name", { ascending: true }),
       ]);
       if (assignRes.error) throw assignRes.error;
       const map = {};
@@ -391,7 +391,7 @@ export default function StaffAssignments() {
     const q = staffQuery.trim().toLowerCase();
     if (!q) return staffOptions;
     return staffOptions.filter((s) =>
-      `${s.name || ""} ${s.staff_no || ""} ${s.designation || ""}`.toLowerCase().includes(q)
+      `${s.name || ""} ${s.admission_number || ""} ${s.designation || ""}`.toLowerCase().includes(q)
     );
   }, [staffOptions, staffQuery]);
 
@@ -562,7 +562,7 @@ export default function StaffAssignments() {
                       className={"sa-pickitem" + (matrixStaff === s.id ? " active" : "")}
                       onClick={() => pickStaff(s.id)}
                     >
-                      <span className="nm">{s.name}{s.staff_no ? <span className="ap-muted"> · {s.staff_no}</span> : null}</span>
+                      <span className="nm">{s.name}{s.admission_number ? <span className="ap-muted"> · {s.admission_number}</span> : null}</span>
                       <span className="ct">{count} assignment{count === 1 ? "" : "s"}</span>
                     </button>
                   );
@@ -795,7 +795,7 @@ export default function StaffAssignments() {
             </div>
             <select className="ap-input" value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)}>
               <option value="">All staff</option>
-              {staffOptions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.staff_no ? ` (${s.staff_no})` : ""}</option>)}
+              {staffOptions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.admission_number ? ` (${s.admission_number})` : ""}</option>)}
             </select>
             <select className="ap-input" value={clsFilter} onChange={(e) => setClsFilter(e.target.value)}>
               <option value="">All classes</option>
@@ -819,7 +819,7 @@ export default function StaffAssignments() {
                     <tr key={r.id}>
                       <td>
                         <b>{staffName(r.staff_id)}</b>
-                        {staffMap[r.staff_id]?.staff_no ? <div className="ap-muted" style={{ fontSize: "0.78rem" }}>{staffMap[r.staff_id].staff_no}</div> : null}
+                        {staffMap[r.staff_id]?.admission_number ? <div className="ap-muted" style={{ fontSize: "0.78rem" }}>{staffMap[r.staff_id].admission_number}</div> : null}
                       </td>
                       <td>{r.class || "—"}</td>
                       <td>{r.subject || "All subjects"}</td>
@@ -849,7 +849,7 @@ export default function StaffAssignments() {
               <label className="ap-label">Staff member *</label>
               <select className="ap-input" value={form.staff_id} onChange={(e) => setField("staff_id", e.target.value)}>
                 <option value="">Select staff…</option>
-                {staffOptions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.staff_no ? ` (${s.staff_no})` : ""}</option>)}
+                {staffOptions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.admission_number ? ` (${s.admission_number})` : ""}</option>)}
               </select>
             </div>
             <div className="col-md-6">
@@ -970,7 +970,7 @@ export default function StaffAssignments() {
               <label className="ap-label" style={{ marginTop: 12 }}>Assign to</label>
               <select className="ap-input" value={cellStaff} onChange={(e) => setCellStaff(e.target.value)}>
                 <option value="">Select staff…</option>
-                {staffOptions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.staff_no ? ` (${s.staff_no})` : ""}</option>)}
+                {staffOptions.map((s) => <option key={s.id} value={s.id}>{s.name}{s.admission_number ? ` (${s.admission_number})` : ""}</option>)}
               </select>
               {cell.type === "subject_teacher" && (
                 <p className="ap-hint">

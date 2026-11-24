@@ -3,7 +3,7 @@
 // StaffAccounts — admin provisioning of staff records + portal logins
 // (requirement 10). Creating an account makes a Supabase auth user (via the
 // service-role API route), shows the auto-generated default password, and
-// stores the staff row with staff_no auto-filled by a DB trigger.
+// stores the staff row with admission_number set by the administrator.
 // Developers (super_admin) additionally get a Password column holding the
 // password on record for every staff member, read from spring_staff_credentials
 // through /api/staff-credentials. That route enforces the developer check —
@@ -45,10 +45,19 @@ import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 
 const ALL_SUBJECTS = Array.from(new Set(Object.values(schoolSubjects).flat())).sort();
 
-// Derive a login email from a staff name when none is supplied:
-// "Obi Kalu" -> obikalu@springschool.com (kept lowercase, alnum + dots only).
+// Derive a login email from a staff name when none is supplied.
+// Strips common titles (Mr., Dr., Prof., etc.) and spaces.
+// "Mr. Nwachukwu Onyekachi" -> nwachukwuonyekachi@springschool.com
+// "Obi Kalu" -> obikalu@springschool.com
 const deriveEmail = (name) => {
-  const base = String(name || "").toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9.]/g, "");
+  if (!name) return "";
+  // Remove common titles and strip the name
+  let base = String(name).toLowerCase();
+  // Remove titles: Mr, Ms, Mrs, Dr, Prof, Sir
+  const titleRegex = /\b(mr|ms|mrs|dr|prof|sir)\.?\s*/i;
+  base = base.replace(titleRegex, "");
+  // Remove all spaces, keep only alnum + dots
+  base = base.replace(/\s+/g, "").replace(/[^a-z0-9.]/g, "");
   return base ? `${base}@springschool.com` : "";
 };
 
@@ -288,7 +297,10 @@ export default function StaffAccounts() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ ...emptyForm, assignments: [] });
+    // Derive a default email from an empty/placeholder name so the field
+    // isn't blank when the modal opens; the admin can overwrite it.
+    const defaultEmail = "";
+    setForm({ ...emptyForm, assignments: [], email: defaultEmail });
     setAssignDraft({ classes: [], subjects: [], students: [] });
     setCohortKey(null);
     setCohortSearch("");
@@ -331,6 +343,7 @@ export default function StaffAccounts() {
       phone: row.phone || "",
       profile_pic: row.profile_pic || "",
       date_of_appointment: row.date_of_appointment || "",
+      admission_number: row.admission_number || "",
       can_edit_cbt_scores: row.can_edit_cbt_scores === true,
     });
     setAssignDraft({ classes: [], subjects: [], students: [] });
@@ -493,12 +506,12 @@ export default function StaffAccounts() {
         setStaff((list) => [...list, created].sort((a, b) => (a.name || "").localeCompare(b.name || "")));
         logAction(supabase, {
           email, role: actorRole, action: "staff_add", targetTable: "spring_staff",
-          recordId: created.id, details: { name: created.name, email: created.email, staff_no: created.staff_no },
+          recordId: created.id, details: { name: created.name, email: created.email },
         });
         setPwModal({
           show: true,
           password: tempPassword,
-          title: `Portal login created for ${created.name}${created.staff_no ? ` (${created.staff_no})` : ""}`,
+          title: `Portal login created for ${created.name}`,
         });
         if (showPasswords) loadCredentials();
       }
@@ -679,7 +692,7 @@ export default function StaffAccounts() {
       });
       logAction(supabase, {
         email, role: actorRole, action: "staff_delete", targetTable: "spring_staff",
-        recordId: row.id, details: { name: row.name, email: row.email, staff_no: row.staff_no },
+        recordId: row.id, details: { name: row.name, email: row.email },
       });
       toast.success(`${row.name} removed from the system`);
     } catch (e) {
@@ -690,7 +703,7 @@ export default function StaffAccounts() {
   const handleDeleteStaff = (row) => {
     askConfirm({
       title: `Delete ${row.name}`,
-      message: `Permanently remove ${row.name}${row.staff_no ? ` (${row.staff_no})` : ""} from the system? Their staff record, class/subject assignments and portal login are all deleted. This cannot be undone — use Block instead if you only want to revoke access.`,
+      message: `Permanently remove ${row.name} from the system? Their staff record, class/subject assignments and portal login are all deleted. This cannot be undone — use Block instead if you only want to revoke access.`,
       confirmText: "Yes, delete staff",
       tone: "red",
       action: () => doDeleteStaff(row),
@@ -756,11 +769,11 @@ export default function StaffAccounts() {
         (!statusFilter || (s.status || "active") === statusFilter) &&
         (!q ||
           (s.name || "").toLowerCase().includes(q) ||
-          (s.staff_no || "").toLowerCase().includes(q) ||
           (s.email || "").toLowerCase().includes(q) ||
           (s.designation || "").toLowerCase().includes(q) ||
           (s.class_assigned || "").toLowerCase().includes(q) ||
-          (s.sex || "").toLowerCase().includes(q))
+          (s.sex || "").toLowerCase().includes(q) ||
+          (s.admission_number || "").toLowerCase().includes(q))
     );
   }, [staff, search, statusFilter]);
 
@@ -815,7 +828,7 @@ export default function StaffAccounts() {
             <RiSearchLine />
             <input
               type="text"
-              placeholder="Search by name, staff no, email, role or class"
+              placeholder="Search by name, email, role or class"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="ap-input"
@@ -883,7 +896,7 @@ export default function StaffAccounts() {
                         </td>
                         <td>
                           <div style={{ fontWeight: 700 }}>{s.name}</div>
-                          <div className="ap-hint">{s.staff_no || "—"}</div>
+                          <div className="ap-hint">{s.admission_number || "—"}</div>
                         </td>
                         <td>{s.sex || "—"}</td>
                         <td>
@@ -1016,11 +1029,6 @@ export default function StaffAccounts() {
               </select>
             </div>
             <div className="ap-field">
-              <label className="ap-label">Staff No</label>
-              <input className="ap-input" value={editing?.staff_no || ""} readOnly disabled placeholder="Auto-generated (JMI-0001)" />
-              <span className="ap-hint">Assigned automatically when the record is saved.</span>
-            </div>
-            <div className="ap-field">
               <label className="ap-label">Designation</label>
               <select
                 className="ap-input"
@@ -1050,6 +1058,11 @@ export default function StaffAccounts() {
               <span className="ap-hint">When the staff member began service — also shown on their portal Profile page.</span>
             </div>
             <div className="ap-field">
+              <label className="ap-label">Admission Number</label>
+              <input className="ap-input" value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value })} placeholder="e.g. STF-2024-001" />
+              <span className="ap-hint">Optional staff identification number for internal records.</span>
+            </div>
+            <div className="ap-field">
               <label className="ap-label">CBT Exam Scores</label>
               <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
                 <input type="checkbox" checked={form.can_edit_cbt_scores === true} onChange={(e) => setForm({ ...form, can_edit_cbt_scores: e.target.checked })} />
@@ -1077,11 +1090,6 @@ export default function StaffAccounts() {
             <div className="ap-field">
               <label className="ap-label">Phone Number</label>
               <input className="ap-input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="080..." />
-            </div>
-            <div className="ap-field">
-              <label className="ap-label">Admission Number</label>
-              <input className="ap-input" value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value })} placeholder="e.g. SPR-001" />
-              <span className="ap-hint">The admission number the school assigns to this staff member (distinct from staff no.). Shown on their portal Profile page.</span>
             </div>
             <div className="ap-field" style={{ gridColumn: "1 / -1" }}>
               <label className="ap-label">Address</label>

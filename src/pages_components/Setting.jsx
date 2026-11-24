@@ -4,12 +4,13 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from "next/router";
 import { supabase } from '../supabaseClient';
 import { CLASS_OPTIONS } from '../utils/classOptions';
+import '../styles/AdminPages.css';
 import '../styles/settings.css';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Modal from 'react-bootstrap/Modal';
 import { logAction } from '../api/auditLog';
-import { DEV_EMAILS } from '../utils/authUtils';
+import { DEV_EMAILS, isDevAccount } from '../utils/authUtils';
 import {
   RiUserLine,
   RiSettings3Line,
@@ -54,6 +55,8 @@ const [newDetailContent, setNewDetailContent] = useState('');
   const [adminEmail, setAdminEmail] = useState(''); // State for admin email
   // const [image, setImage] = useState(null); // Unused state removed
   const [loading, setLoading] = useState(false); // State for tracking loading state
+  const [userLoaded, setUserLoaded] = useState(false); // Track when user data is loaded
+  const [userAuthLoaded, setUserAuthLoaded] = useState(false); // Track when userauth data is loaded
   const [userauth, setUserAuth] = useState([]); // State for userauth
   const [cbtPassword, setCbtPassword] = useState(''); // State for cbtPassword
   // Tabbed settings navigation + account profile (signed-in admin)
@@ -90,6 +93,7 @@ const [newDetailContent, setNewDetailContent] = useState('');
       if (user) {
         setUser(user);
       }
+      setUserLoaded(true); // Mark user as loaded regardless of auth state
     };
 
     const fetchTeacherAuth = async () => {
@@ -162,6 +166,8 @@ const [newDetailContent, setNewDetailContent] = useState('');
         setUserAuth(data); // Set userauth from Supabase
       } catch (error) {
         toast.error("Failed to fetch data. Please check your internet connection."); // Added alert for fetch failure
+      } finally {
+        setUserAuthLoaded(true); // Mark userauth as loaded
       }
     };
 
@@ -234,6 +240,7 @@ const processImages = async (contentArray) => {
 // Function to handle saving/updating settings, including heroContent which may contain images
   const handleSave = async () => {
     setLoading(true); // Set loading state to true
+    console.log('handleSave called, classFees state:', classFees);
     try {
       // Process images for heroContent, facilitiesContent, galleryContent, and testimonialContent
       const updatedHeroContent = await processImages(heroContent);
@@ -249,7 +256,7 @@ const processImages = async (contentArray) => {
         nextTermFees,
         schoolOpened,
         aboutContent,
-        checkResult, 
+        checkResult,
         heroContent: updatedHeroContent,
         facilitiesContent: updatedFacilitiesContent,
         galleryContent: updatedGalleryContent,
@@ -281,17 +288,65 @@ const processImages = async (contentArray) => {
         throw saveError;
       }
       
-      // Save class-specific fees
+      // Save class-specific fees - save ALL fields, not just next_term_fees
+      console.log('Saving class fees:', classFees);
+      let feeErrors = 0;
+      console.log('Number of class fees to save:', classFees.length);
+
       for (const fee of classFees) {
-        const { error: feeError } = await supabase
+        // Remove id first if present (can't update identity column)
+        const { id, ...feeData } = fee;
+
+        console.log(`Saving fee for ${fee.class_name}:`, feeData);
+
+        const { existingFee, error: fetchError } = await supabase
           .from('spring_class_specific_fees')
-          .update({ next_term_fees: fee.next_term_fees })
-          .eq('class_name', fee.class_name);
-          
-        if (feeError) {
-          console.error('Error saving class fee:', feeError);
-          toast.error(`Error saving fee for ${fee.class_name}`);
+          .select('*')
+          .eq('class_name', fee.class_name)
+          .single();
+
+        if (fetchError && fetchError.code !== 'PGRST116') {
+          // PGRST116 means "No rows returned" - that's expected for new fees
+          console.error('Error fetching existing fee:', fetchError);
+          feeErrors++;
+          continue;
         }
+
+        if (existingFee) {
+          // Update existing fee
+          console.log(`Updating existing fee for ${fee.class_name}`);
+          const { error: updateError } = await supabase
+            .from('spring_class_specific_fees')
+            .update(feeData)
+            .eq('class_name', fee.class_name);
+
+          if (updateError) {
+            console.error('Error updating fee for', fee.class_name, ':', updateError);
+            toast.error(`Error saving fee for ${fee.class_name}`);
+            feeErrors++;
+          } else {
+            console.log(`Successfully updated fee for ${fee.class_name}`);
+          }
+        } else {
+          // Insert new fee
+          console.log(`Creating new fee for ${fee.class_name}`);
+          const { error: insertError } = await supabase
+            .from('spring_class_specific_fees')
+            .insert([{ class_name: fee.class_name, ...feeData }]);
+
+          if (insertError) {
+            console.error('Error inserting fee for', fee.class_name, ':', insertError);
+            toast.error(`Error saving fee for ${fee.class_name}`);
+            feeErrors++;
+          } else {
+            console.log(`Successfully created fee for ${fee.class_name}`);
+          }
+        }
+      }
+
+      if (feeErrors === 0 && classFees.length > 0) {
+        console.log('All fees saved successfully!');
+        toast.success('Class fees saved successfully!');
       }
 
     toast.success('Settings saved successfully!');
@@ -306,7 +361,7 @@ const processImages = async (contentArray) => {
     });
   } catch (e) {
     console.error('Error saving settings:', e);
-    toast.error('Failed to save settings. Please try again.');
+    toast.error('Failed to save settings: ' + (e.message || e));
   } finally {
       setLoading(false); // Set loading state to false
   }
@@ -391,10 +446,11 @@ const handleRemoveDetail = (index) => {
 
   // Function to update class fees
   const updateClassFee = (className, newFee) => {
-    setClassFees(prevFees => 
-      prevFees.map(fee => 
-        fee.class_name === className 
-          ? { ...fee, next_term_fees: newFee === '' ? 0 : parseFloat(newFee) || 0 } 
+    console.log('updateClassFee called:', { className, newFee });
+    setClassFees(prevFees =>
+      prevFees.map(fee =>
+        fee.class_name === className
+          ? { ...fee, next_term_fees: newFee === '' ? 0 : parseFloat(newFee) || 0 }
           : fee
       )
     );
@@ -482,14 +538,22 @@ const handleRemoveDetail = (index) => {
     { id: 'profile', label: 'Profile', icon: <RiUserLine /> },
   ];
 
+  // Admin check - matches TermlyFees.jsx pattern with dev fallback
+  const isAdmin = (userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) || isDevAccount(user?.user_metadata?.email);
+
   return (
     <div className="settings-container">
       <div className="settings-card">
-        {(userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email)) ? (
+        {!userLoaded || !userAuthLoaded ? (
+          <div className="ap-loading">
+            <div className="ap-spinner" />
+            <div>Verifying credentials...</div>
+          </div>
+        ) : isAdmin ? (
           <div>
             {/* <NavbarComponent /> */}
                   <ToastContainer />
-              <h1 className="settings-heading">Settings</h1>
+              <h1 className="ap-title"><span className="ap-title-ic"><RiSettings3Line /></span>Settings</h1>
 
               {/* Tab navigation */}
               <div className="settings-tabs" role="tablist">
@@ -700,7 +764,7 @@ const handleRemoveDetail = (index) => {
                 </div>
               )}
 
-              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+              {isAdmin ? (
               <button onClick={handleSave} className="btn-save" disabled={loading}>
         {loading ? 'Loading...' : 'Save Changes'}
                   </button>
@@ -800,7 +864,7 @@ const handleRemoveDetail = (index) => {
               ))}
               <div style={{display: 'flex', justifyContent: 'left', gap: '10px', flexDirection: 'column'}}>
               <button onClick={addHeroItem} className='btn btn-primary'>Add Hero Item</button>
-            {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+            {isAdmin ? (
               <button onClick={handleSave} className="btn-save" disabled={loading}>
         {loading ? 'Loading...' : 'Save Changes'}
                   </button>
@@ -864,7 +928,7 @@ const handleRemoveDetail = (index) => {
               <div style={{display: 'flex', justifyContent: 'left', gap: '10px', flexDirection: 'column'}}>
               <button onClick={handleAddDetail} className='btn btn-primary'>Add Detail Item</button></div>
 
-              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+              {isAdmin ? (
               <button onClick={handleSave} className="btn-save" disabled={loading}>
         {loading ? 'Loading...' : 'Save Changes'}
                   </button>
@@ -943,7 +1007,7 @@ const handleRemoveDetail = (index) => {
                 Add Facility Item
               </button>
 
-              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+              {isAdmin ? (
               <button onClick={handleSave} className="btn-save" disabled={loading}>
         {loading ? 'Loading...' : 'Save Changes'}
                   </button>
@@ -1004,7 +1068,7 @@ const handleRemoveDetail = (index) => {
                 Add Gallery Item
               </button>
 
-              {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+              {isAdmin ? (
               <button onClick={handleSave} className="btn-save" disabled={loading}>
         {loading ? 'Loading...' : 'Save Changes'}
                   </button>
@@ -1070,7 +1134,7 @@ const handleRemoveDetail = (index) => {
                 Add Testimonial Item
               </button>
 
-{userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+{isAdmin ? (
               <button onClick={handleSave} className="btn-save" disabled={loading}>
         {loading ? 'Loading...' : 'Save Changes'}
                   </button>
@@ -1109,7 +1173,7 @@ const handleRemoveDetail = (index) => {
               />
             </div>
             {/* Save Button */}
-            {userauth && userauth.some && userauth.some(auth => auth.email === user?.user_metadata?.email) ? (
+            {isAdmin ? (
               <button onClick={handleSave} className="btn-save" disabled={loading}>
                 {loading ? 'Loading...' : 'Save Changes'}
               </button>

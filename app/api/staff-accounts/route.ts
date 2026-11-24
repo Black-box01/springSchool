@@ -24,8 +24,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'NAME is required' }, { status: 400 });
     }
     // When no email is supplied, auto-derive one from the staff name
-    // (e.g. "Obi Kalu" -> obikalu@springschool.com).
-    const derivedEmail = email || (name ? String(name).toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9.]/g, '') + '@springschool.com' : '');
+    // (e.g. "Mrs. Joy Ben" -> joyben@springschool.com, "Obi Kalu" -> obikalu@springschool.com).
+    // Strips common titles (Mr., Mrs., Ms., Dr., Prof., Sir) and all spaces/special chars.
+    const deriveEmail = (rawName: string) => {
+      if (!rawName) return "";
+      let base = String(rawName).toLowerCase();
+      // Remove common titles: Mr, Ms, Mrs, Dr, Prof, Sir (with optional dot and trailing space)
+      base = base.replace(/\b(mr|ms|mrs|dr|prof|sir)\.?\s*/i, "");
+      // Remove all spaces, keep only alnum + dots
+      base = base.replace(/\s+/g, "").replace(/[^a-z0-9.]/g, "");
+      return base ? `${base}@springschool.com` : "";
+    };
+    const derivedEmail = email || deriveEmail(name);
     if (!derivedEmail) {
       return NextResponse.json({ error: 'EMAIL is required' }, { status: 400 });
     }

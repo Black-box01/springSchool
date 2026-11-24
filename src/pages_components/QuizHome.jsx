@@ -271,7 +271,7 @@ const QuizHome = () => {
     student.name.trim().toLowerCase() === name.toLowerCase().trim() && 
     student.class.toLowerCase().replace(/\s+/g, '') === newClass.toLowerCase().replace(/\s+/g, '')
   );
-  const isStartExamDisabled = !name || !newClass || !currentTerm || !newSex || !studentExists;
+  const isStartExamDisabled = !name || !newClass || !currentTerm || !newSex;
 
   return (
     <div className="container m-5 p-5">

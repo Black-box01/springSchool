@@ -5,7 +5,8 @@ import { RiBookOpenLine } from "react-icons/ri";
 import { makeAdminAcademicsPage } from "./AdminAcademicsKit.jsx";
 
 // Admin oversight/management of lesson notes across all classes (spring_notes).
-const TERMS = ["First Term", "Second Term", "Third Term"];
+// Terms must match database format: "1st Term", "2nd Term", "3rd Term"
+const TERMS = ["1st Term", "2nd Term", "3rd Term"];
 
 const AdminNotes = makeAdminAcademicsPage({
   table: "spring_notes",

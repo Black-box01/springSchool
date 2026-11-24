@@ -87,6 +87,7 @@ export default function SessionTools() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(null); // { title, message, confirmText, tone, action }
   const [tokenResult, setTokenResult] = useState(null); // { show, rows:[{name,token}] }
+  const [tokenCountValue, setTokenCountValue] = useState(5); // default token count input
 
   const email = user?.user_metadata?.email || user?.email;
   const allowed = isDev(email, roles.devEmails);
@@ -521,6 +522,41 @@ export default function SessionTools() {
     }
   };
 
+  // Update tokenCount for selected students (or all) to a given number (default 5).
+  const doUpdateTokenCount = async (count = 5) => {
+    setBusy(true);
+    try {
+      let updated = 0;
+      // Determine target students based on scope
+      let targetsList = [];
+      if (scope === "all") {
+        targetsList = students;
+      } else if (scope === "all-except") {
+        targetsList = students.filter((s) => !selectedIds[s.id]);
+      } else if (scope === "class" && scopeClass) {
+        targetsList = students.filter((s) => canonClass(s.class) === canonClass(scopeClass));
+      } else {
+        targetsList = selectedList;
+      }
+      for (const s of targetsList) {
+        const { error } = await supabase.from("spring_student").update({ tokenCount: String(count) }).eq("id", s.id);
+        if (error) throw error;
+        // also sync any existing result rows for this student
+        const { error: rErr } = await supabase.from("spring_result").update({ tokenCount: String(count) }).eq("studentId", s.id);
+        if (rErr) throw rErr;
+        updated++;
+      }
+      await loadStudents();
+      logAction(supabase, { email, role: "admin", action: "student_token_count_update", targetTable: "spring_student", details: { scope, studentsUpdated: updated, newCount: count } });
+      toast.success(`${updated} student${updated !== 1 ? "s" : ""} token count updated to ${count}`);
+      setScope("all"); setScopeClass(""); setSelectedIds({});
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleRotate = () => {
     if (targets.length === 0) { toast.error("No students selected for this scope."); return; }
     askConfirm({
@@ -825,6 +861,9 @@ export default function SessionTools() {
                 </p>
                 <button className="ap-btn blue" onClick={handleRotate} disabled={busy || targets.length === 0}>
                   {busy ? <><RiLoader4Line className="spin" /> Generating…</> : <><RiKeyLine /> Generate tokens for {targets.length} student(s)</>}
+                </button>
+                <button className="ap-btn amber" onClick={() => doUpdateTokenCount(5)} disabled={busy || targets.length === 0}>
+                  {busy ? <><RiLoader4Line className="spin" /> Updating…</> : <>Set Token Count</>}
                 </button>
               </div>
             </div>

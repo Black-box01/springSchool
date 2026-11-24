@@ -115,27 +115,41 @@ const QuizComponent = () => {
         // First, let's see what's actually in the database for this subject
         const { data: allQuestions, error: checkError } = await supabase
           .from('spring_cbtQuestions')
-          .select('subject, class, purpose, term')
-          .ilike('subject', `%${subject?.trim() || ''}%`);
+          .select('subject, class, purpose, term');
         
         if (checkError) {
           console.error('❌ [QuizComponent] Error checking database:', checkError);
+          allQuestions = [];
         } else {
-          console.log('📋 [QuizComponent] All matching questions in database:', allQuestions);
+          console.log('📋 [QuizComponent] All questions in database:', allQuestions.length, 'questions found');
+          // Keep a copy of original unfiltered questions for fallback use
+          const originalAllQuestions = allQuestions;
+          // Filter client-side by subject if a subject is specified
+          if (subject) {
+            const subjLower = subject.trim().toLowerCase();
+            allQuestions = allQuestions.filter((q) => 
+              q.subject && q.subject.trim().toLowerCase().includes(subjLower)
+            );
+          }
+          console.log('📋 [QuizComponent] Filtered questions after subject filter:', allQuestions.length);
         }
         
         // Reusable filter chain, so the search can be repeated without the
         // declared-marks column when that column does not exist yet
         const withPaperFilters = (paperQuery) => {
+          // Apply subject filter if subject is specified (partial match, case-insensitive)
           if (subject) {
-            paperQuery = paperQuery.ilike('subject', `%${subject.trim()}%`);
+            const subjLower = subject.trim().toLowerCase();
+            paperQuery = paperQuery.ilike('subject', `%${subjLower}%`);
           }
 
+          // Apply class filter if class is specified (partial match, case-insensitive)  
           if (newClass) {
-            // Make class matching case-insensitive
-            paperQuery = paperQuery.ilike('class', `%${newClass.trim()}%`);
+            const classLower = newClass.trim().toLowerCase();
+            paperQuery = paperQuery.ilike('class', `%${classLower}%`);
           }
 
+          // Apply purpose filter if purpose is specified
           if (purpose) {
             const trimmedPurpose = purpose.trim().toLowerCase();
             // Allow 'test' to match 'midterm' as well, since they are often used interchangeably in result processing
@@ -146,8 +160,9 @@ const QuizComponent = () => {
             }
           }
 
+          // Apply term filter if currentTerm is specified (partial match)
           if (currentTerm) {
-            paperQuery = paperQuery.ilike('term', `%${currentTerm.trim()}%`);
+            paperQuery = paperQuery.ilike('term', `%${currentTerm.trim().toLowerCase()}%`);
           }
 
           // When several papers match, always take the same one (newest) instead of
@@ -183,7 +198,47 @@ const QuizComponent = () => {
           console.warn('⚠️ [QuizComponent] No questions found!');
           console.warn('   Search params:', { subject, newClass, purpose, currentTerm });
           console.warn('   Available in DB:', allQuestions);
-          toast.error(`No questions available for Subject: ${subject}, Class: ${newClass}, Purpose: ${purpose || 'Any'}.`);
+          
+          // Fall back to showing all questions for this session type if no questions match the filters
+          // Fetch fresh questions from the database matching the session type's purpose
+          let fallbackQuestions = [];
+          if (sessionType === 'completion') {
+            const { data: compQuestions, error: compError } = await supabase
+              .from('spring_cbtQuestions')
+              .select('id, subject, class, purpose, term')
+              .ilike('purpose', '%completion%');
+            if (!compError && compQuestions && compQuestions.length > 0) {
+              fallbackQuestions = compQuestions;
+            }
+          } else if (sessionType === 'essay') {
+            const { data: essayQuestions, error: essayError } = await supabase
+              .from('spring_cbtQuestions')
+              .select('id, subject, class, purpose, term')
+              .ilike('purpose', '%essay%');
+            if (!essayError && essayQuestions && essayQuestions.length > 0) {
+              fallbackQuestions = essayQuestions;
+            }
+          } else {
+            // objective session type: show questions with purpose exam, test, or practice
+            const { data: objQuestions, error: objError } = await supabase
+              .from('spring_cbtQuestions')
+              .select('id, subject, class, purpose, term')
+              .ilike('purpose,exam|test|practice');
+            // Note: ilike with OR doesn't work well in Supabase, so we'll use a different approach
+            if (!objError && objQuestions && objQuestions.length > 0) {
+              // Client-side filter for purpose
+              fallbackQuestions = objQuestions.filter(q => 
+                q.purpose === 'exam' || q.purpose === 'test' || q.purpose === 'practice'
+              );
+            }
+          }
+          
+          if (fallbackQuestions && fallbackQuestions.length > 0) {
+            toast.warn(`No questions found for Subject: ${subject}, Class: ${newClass}. Showing all ${sessionType} questions instead.`);
+            data = fallbackQuestions;
+          } else {
+            toast.error(`No questions available for Subject: ${subject}, Class: ${newClass}, Purpose: ${purpose || 'Any'}.`);
+          }
         }
         
         const chosenRow = (data && data.length > 0)

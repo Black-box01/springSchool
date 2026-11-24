@@ -94,30 +94,32 @@ const AdminLayout = ({ children }) => {
   }
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh" }}>
-      {!isMobile && (
-        <aside
+    <>
+      <div style={{ display: "flex", minHeight: "100vh" }}>
+        {!isMobile && (
+          <aside
+            style={{
+              width: collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED,
+              transition: "width 0.2s",
+            }}
+          >
+            <SideNav collapsed={collapsed} setCollapsed={setCollapsed} />
+          </aside>
+        )}
+        <main
           style={{
-            width: collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED,
-            transition: "width 0.2s",
+            flex: 1,
+            padding: 24,
+            transition: "margin-left 0.2s",
+            minHeight: "100vh",
+            marginBottom: isMobile ? 70 : 0, // space for bottom nav,
           }}
         >
-          <SideNav collapsed={collapsed} setCollapsed={setCollapsed} />
-        </aside>
-      )}
-      <main
-        style={{
-          flex: 1,
-          padding: 24,
-          transition: "margin-left 0.2s",
-          minHeight: "100vh",
-          marginBottom: isMobile ? 70 : 0, // space for bottom nav,
-        }}
-      >
-        {children}
-      </main>
-      {isMobile && <BottomNav isTeacher={isTeacherUser} isAdmin={isAdminUser} />}
-    </div>
+          {children}
+        </main>
+        {isMobile && <BottomNav isTeacher={isTeacherUser} isAdmin={isAdminUser} />}
+      </div>
+    </>
   );
 };
 

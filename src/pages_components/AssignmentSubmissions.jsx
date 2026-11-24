@@ -99,6 +99,7 @@ export default function AssignmentSubmissions() {
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [termFilter, setTermFilter] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -139,12 +140,13 @@ export default function AssignmentSubmissions() {
           if (q && !hay.includes(q)) return false;
           if (cf && canonClass(s.class || a.class) !== canonClass(cf)) return false;
           if (sf && String(s.status || "").toLowerCase() !== sf.toLowerCase()) return false;
+          if (tf && s.term !== tf) return false;
           return true;
         });
         return { a, rows };
       })
       .filter((g) => g.rows.length);
-  }, [subs, assignments, search, classFilter, statusFilter]);
+  }, [subs, assignments, search, classFilter, statusFilter, termFilter]);
 
   const totalPending = useMemo(() => subs.filter((s) => s.status !== "reviewed").length, [subs]);
 

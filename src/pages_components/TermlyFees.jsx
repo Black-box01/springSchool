@@ -173,36 +173,58 @@ export default function TermlyFees() {
         setNewFee({ ...newFee, [field]: e.target.value });
     };
 
+    // Helper to clean fee data - convert empty strings to null for numeric columns, remove id
+    const cleanFeeData = (fee) => {
+        const cleaned = { ...fee };
+        Object.keys(cleaned).forEach(key => {
+            if (cleaned[key] === '') {
+                cleaned[key] = null;
+            }
+        });
+        // Remove id - it's an identity column and cannot be updated
+        delete cleaned.id;
+        return cleaned;
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
+        let hasError = false;
         for (const fee of editedFees) {
+            const cleanedFee = cleanFeeData(fee);
             const { error } = await supabase
-                .from('spring_classfees') // Replace with your actual table name
-                .update(fee)
-                .eq('id', fee.id); // Assuming 'id' is the primary key
-            if (error) console.error(error);
+                .from('spring_classfees')
+                .update(cleanedFee)
+                .eq('id', fee.id);
+            if (error) {
+                console.error("Update error:", error);
+                toast.error("Failed to update fee: " + error.message);
+                hasError = true;
+                break;
+            }
         }
-        // Optionally, refetch the class fees after updating
+        if (hasError) return;
+
         const { data } = await supabase.from('spring_classfees').select('*');
         setClassFees(data);
+        setEditedFees(data);
         toast.success("Termly fees successfully updated!!");
-        // navigate('/home');
     };
 
     const handleAddNewFee = async (e) => {
-        e.preventDefault(); // Prevent default form submission
+        e.preventDefault();
+        const cleanedFee = cleanFeeData(newFee);
         const { error } = await supabase
-            .from('spring_classfees') // Ensure this matches your table name
-            .insert([newFee]); // Insert the new fee
+            .from('spring_classfees')
+            .insert([cleanedFee]);
         if (error) {
-            console.error("Error adding new fee:", error); // Log any errors
-            toast.error("Failed to add fee. Please try again."); // Alert user
+            console.error("Insert error:", error);
+            toast.error("Failed to add fee: " + error.message);
         } else {
-            setClassFees([...classFees, newFee]); // Update local state
-            
+            const { data } = await supabase.from('spring_classfees').select('*');
+            setClassFees(data);
+            setEditedFees(data);
             setNewFee({ ...EMPTY_NEW_FEE });
             toast.success("Termly fees successfully created!!");
-            // router.push('/home');
         }
     };
 
@@ -259,6 +281,16 @@ export default function TermlyFees() {
 
                     {editedFees.length >= 1 ? (
                         <form onSubmit={handleSubmit}>
+                            {/* Top Save Button */}
+                            <div className="ap-top-actions" style={{ marginBottom: '20px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                                {isAdmin ? (
+                                    <button type="submit" className="ap-btn primary" style={{ padding: '10px 20px' }}>
+                                        <RiSaveLine /> Update Fees
+                                    </button>
+                                ) : (
+                                    <button className="ap-btn ghost" disabled>Only For Admins</button>
+                                )}
+                            </div>
                             {editedFees.map((fee, index) => (
                                 <div key={fee.id} className="ap-card">
                                     <div className="ap-card-head">
@@ -271,13 +303,16 @@ export default function TermlyFees() {
                                     </div>
                                 </div>
                             ))}
-                            {isAdmin ? (
-                                <button type="submit" className="ap-btn primary">
-                                    <RiSaveLine /> Update Fees
-                                </button>
-                            ) : (
-                                <button className="ap-btn ghost" disabled>Only For Admins</button>
-                            )}
+                            {/* Bottom Save Button */}
+                            <div className="ap-bottom-actions" style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                                {isAdmin ? (
+                                    <button type="submit" className="ap-btn primary" style={{ padding: '10px 20px' }}>
+                                        <RiSaveLine /> Update Fees
+                                    </button>
+                                ) : (
+                                    <button className="ap-btn ghost" disabled>Only For Admins</button>
+                                )}
+                            </div>
                         </form>
                     ) : (
                         <form onSubmit={handleAddNewFee}>

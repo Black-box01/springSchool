@@ -271,6 +271,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
             gap: 10,
             cursor: "pointer",
             minWidth: 0,
+            flex: 1,
           }}
         >
           <img
@@ -319,14 +320,16 @@ const SideNav = ({ collapsed, setCollapsed }) => {
             </div>
           )}
         </div>
-        <button
-          onClick={() => setCollapsed((prev) => !prev)}
-          className="sidenav-toggle"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? <RiMenuUnfoldLine /> : <RiMenuFoldLine />}
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button
+            onClick={() => setCollapsed((prev) => !prev)}
+            className="sidenav-toggle"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <RiMenuUnfoldLine /> : <RiMenuFoldLine />}
+          </button>
+        </div>
       </div>
 
       {/* Scrollable nav section */}

@@ -195,75 +195,273 @@ Date: ${paymentData.date}`;
     XLSX.writeFile(wb, fileName);
   };
 
-  function handlePrintReceipt(payment) {
-    // Print receipt for a payment
-    const Receipt = () => (
-      <div className="container mt-4" style={{ backgroundColor: "var(--container-bg, #f8f9fa)", padding: "20px", borderRadius: "5px" }}>
-        <div className="receipt border p-4" style={{ backgroundImage: `url(${backgroundImage})`, backgroundSize: "cover", color: "#333" }}>
-          <h2 className="text-center bold" style={{ marginTop: "130px", color: 'green' }}>
-            Receipt
-          </h2>
-          <hr />
-          <div className="row">
+  // Watermark component - creates subtle repeating school name text
+const Watermark = ({ text, opacity = 0.03 }) => {
+  // Create canvas for watermark pattern
+  const canvasRef = React.useRef(null);
+
+  React.useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    const fontSize = 24;
+    ctx.font = `${fontSize}px Arial`;
+    const textWidth = ctx.measureText(text).width;
+
+    // Set canvas size to fit multiple repetitions
+    canvas.width = textWidth * 4;
+    canvas.height = fontSize * 6;
+
+    // Fill with repeating pattern
+    ctx.fillStyle = `rgba(0, 0, 0, ${opacity})`;
+    ctx.font = `${fontSize}px Arial`;
+
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 4; col++) {
+        const x = col * textWidth + (row % 2) * (textWidth / 2);
+        const y = row * fontSize * 1.5 + fontSize;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-0.3); // Slight diagonal angle
+        ctx.fillText(text, 0, 0);
+        ctx.restore();
+      }
+    }
+  }, [text, opacity]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        zIndex: 1
+      }}
+    />
+  );
+};
+
+// Enhanced Receipt Component with school details and watermark
+const ReceiptComponent = ({ payment, schoolSettings }) => {
+  const schoolName = "Spring Montessori School";
+  const schoolLogo = "/logo.png"; // School logo/icon
+  const rhemaLogo = "/rhema.png"; // Developer logo
+
+  const contact = schoolSettings?.contact || {};
+  const address = contact.address || "";
+  const phone = contact.phone || "";
+  const email = contact.email || "";
+  const website = contact.website || "";
+
+  return (
+    <div className="container mt-4" style={{ backgroundColor: "var(--container-bg, #f8f9fa)", padding: "20px", borderRadius: "5px" }}>
+      <div className="receipt border p-4" style={{
+        backgroundImage: `url(${backgroundImage})`,
+        backgroundSize: "cover",
+        color: "#333",
+        position: 'relative',
+        minHeight: '600px'
+      }}>
+        {/* Watermark - school name repeated, very light */}
+        <Watermark text={schoolName} opacity={0.025} />
+
+        {/* Receipt content - positioned above watermark */}
+        <div style={{ position: 'relative', zIndex: 2, padding: '20px' }}>
+          {/* Header with school logo and name */}
+          <div className="text-center mb-4" style={{ borderBottom: '2px solid #001453', paddingBottom: '15px' }}>
+            <img
+              src={schoolLogo}
+              alt="School Logo"
+              crossOrigin="anonymous"
+              style={{
+                height: '70px',
+                width: 'auto',
+                background: '#fff',
+                padding: '5px',
+                borderRadius: '10px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+              }}
+            />
+            <h2 style={{
+              color: '#001453',
+              fontWeight: 'bold',
+              marginTop: '10px',
+              fontSize: '28px',
+              textShadow: '1px 1px 2px rgba(0,0,0,0.1)'
+            }}>
+              {schoolName}
+            </h2>
+            <p style={{ color: '#666', fontSize: '14px', marginTop: '5px' }}>
+              {address && <span>{address}</span>}
+              {phone && <span style={{ marginLeft: '15px' }}>Tel: {phone}</span>}
+              {email && <span style={{ marginLeft: '15px' }}>Email: {email}</span>}
+            </p>
+            {website && (
+              <p style={{ color: '#666', fontSize: '12px', marginTop: '3px' }}>
+                Web: {website}
+              </p>
+            )}
+          </div>
+
+          {/* Receipt title */}
+          <div className="text-center mb-4">
+            <h3 style={{
+              color: '#0049b5',
+              fontWeight: 'bold',
+              textTransform: 'uppercase',
+              letterSpacing: '2px',
+              borderBottom: '1px dashed #0049b5',
+              paddingBottom: '10px',
+              display: 'inline-block'
+            }}>
+              Official Receipt
+            </h3>
+          </div>
+
+          {/* Receipt details grid */}
+          <div className="row mb-4">
             <div className="col-6">
-              <h5>
-                Name: <strong>{payment.name}</strong>{" "}
-              </h5>
-              <h5>
-                Class: <strong>{payment.class}</strong>{" "}
-              </h5>
-              <h5>
-                Term: <strong>{payment.currentterm}</strong>{" "}
-              </h5>
+              <table className="table table-borderless" style={{ fontSize: '14px' }}>
+                <tbody>
+                  <tr>
+                    <td style={{ fontWeight: 'bold', width: '120px', color: '#333' }}>Student Name:</td>
+                    <td style={{ color: '#001453', fontWeight: '600', fontSize: '16px' }}>{payment.name}</td>
+                  </tr>
+                  <tr>
+                    <td style={{ fontWeight: 'bold', color: '#333' }}>Class:</td>
+                    <td style={{ color: '#333' }}><span className="badge bg-primary" style={{ fontSize: '12px', padding: '4px 8px' }}>{payment.class}</span></td>
+                  </tr>
+                  <tr>
+                    <td style={{ fontWeight: 'bold', color: '#333' }}>Term:</td>
+                    <td style={{ color: '#333' }}>{payment.currentterm}</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
             <div className="col-6 text-end">
-              <h5>
-                Invoice No: <strong>{payment.invoiceno}</strong>{" "}
-              </h5>
-              <h5>
-                Date: <strong>{payment.date}</strong>{" "}
-              </h5>
+              <table className="table table-borderless" style={{ fontSize: '14px' }}>
+                <tbody>
+                  <tr>
+                    <td style={{ fontWeight: 'bold', width: '120px', color: '#333', textAlign: 'right' }}>Invoice No:</td>
+                    <td style={{ color: '#001453', fontWeight: '600', fontSize: '16px', textAlign: 'right' }}>{payment.invoiceno}</td>
+                  </tr>
+                  <tr>
+                    <td style={{ fontWeight: 'bold', color: '#333', textAlign: 'right' }}>Date:</td>
+                    <td style={{ color: '#333', textAlign: 'right' }}>{payment.date}</td>
+                  </tr>
+                  <tr>
+                    <td style={{ fontWeight: 'bold', color: '#333', textAlign: 'right' }}>Payment Type:</td>
+                    <td style={{ color: '#333', textAlign: 'right' }}>{payment.description}</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
-          <div className="row">
+
+          {/* Amount section - highlighted */}
+          <div className="row mb-4" style={{ background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)', borderRadius: '8px', padding: '20px', border: '1px solid #dee2e6' }}>
+            <div className="col-12 text-center">
+              <div style={{ fontSize: '14px', color: '#666', textTransform: 'uppercase', letterSpacing: '1px' }}>Amount Paid</div>
+              <div style={{
+                fontSize: '36px',
+                fontWeight: 'bold',
+                color: '#001453',
+                textShadow: '1px 1px 2px rgba(0,0,0,0.1)',
+                marginTop: '5px'
+              }}>
+                ₦ {Number(payment.amountpaid || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            </div>
+          </div>
+
+          {/* Description section */}
+          <div className="row mb-4">
             <div className="col-12">
-              <h5>
-                Amount Paid:<strong> ₦ {payment.amountpaid}</strong>
-              </h5>
-              <h5>
-                Description: <strong>{payment.description}</strong>{" "}
-              </h5>
-              <h5>
-                Payment Description: <strong>{payment.paymentdescription}</strong>{" "}
-              </h5>
+              <table className="table table-borderless" style={{ fontSize: '14px' }}>
+                <tbody>
+                  <tr>
+                    <td style={{ fontWeight: 'bold', width: '180px', color: '#333' }}>Payment Description:</td>
+                    <td style={{ color: '#333' }}>{payment.paymentdescription}</td>
+                  </tr>
+                  <tr>
+                    <td style={{ fontWeight: 'bold', color: '#333' }}>Description:</td>
+                    <td style={{ color: '#333' }}>{payment.description}</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
-          <hr />
-          <div className="text-center" style={{marginTop: '20px',
-        textAlign: 'center',
-        backgroundColor: 'rgb(3, 148, 25)',
-        padding: '10px',
-        fontSize: '20px',
-        color: 'white',
-        fontWeight: 'bold'}}>
-            <h6>Thank you for doing business!</h6>
+
+          <hr style={{ borderColor: '#dee2e6', margin: '20px 0' }} />
+
+          {/* Footer */}
+          <div className="text-center" style={{ marginTop: '30px' }}>
+            <div style={{
+              backgroundColor: '#001453',
+              padding: '15px',
+              borderRadius: '8px',
+              color: 'white',
+              fontWeight: 'bold',
+              fontSize: '18px'
+            }}>
+              Thank you for doing business with {schoolName}!
+            </div>
+            <p style={{ marginTop: '15px', color: '#666', fontSize: '12px' }}>
+              This receipt is computer generated and valid without signature.
+            </p>
+            <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '15px' }}>
+              <img
+                src={rhemaLogo}
+                alt="Rhema Expert Solutions"
+                crossOrigin="anonymous"
+                style={{ height: '35px', background: '#fff', borderRadius: '50%', padding: '3px', objectFit: 'cover' }}
+              />
+              <span style={{ color: '#999', fontSize: '11px' }}>Developed by Rhema Expert Solutions</span>
+            </div>
           </div>
         </div>
       </div>
-    );
+    </div>
+  );
+};
+
+function handlePrintReceipt(payment) {
+  // Fetch school settings first
+  const fetchSchoolSettings = async () => {
+    try {
+      const { data } = await supabase
+        .from("spring_settings")
+        .select("contactContent")
+        .limit(1);
+      return (data && data[0]?.contactContent) || {};
+    } catch (e) {
+      console.error("Failed to fetch school settings:", e);
+      return {};
+    }
+  };
+
+  fetchSchoolSettings().then(schoolSettings => {
+    // Print receipt for a payment
+    const Receipt = () => <ReceiptComponent payment={payment} schoolSettings={schoolSettings} />;
 
     const printWindow = window.open("", "_blank");
     printWindow.document.write("<html><head><title>Receipt</title>");
     printWindow.document.write('<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">');
     printWindow.document.write(
-      '<style>@media print { .receipt { background-image: url(`url(${backgroundImage})`); background-size: cover; } }</style>'
+      '<style>@media print { .receipt { background-image: url(' + backgroundImage + '); background-size: cover; } @page { margin: 0; } body { margin: 0; padding: 20px; } }</style>'
     );
     printWindow.document.write("</head><body>");
     printWindow.document.write(ReactDOMServer.renderToString(<Receipt />));
     printWindow.document.write("</body></html>");
     printWindow.document.close();
     printWindow.print();
-  }
+  });
+}
 
   // Filter payments based on search term and term filter
   const filteredPayments = pay.filter((payment) => {

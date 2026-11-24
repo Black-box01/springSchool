@@ -5,7 +5,7 @@ import { RiFileTextLine } from "react-icons/ri";
 import { makeAdminAcademicsPage } from "./AdminAcademicsKit.jsx";
 
 // Admin oversight/management of assignments/assessments/projects (spring_assignments).
-const TERMS = ["First Term", "Second Term", "Third Term"];
+const TERMS = ["1st Term", "2nd Term", "3rd Term"];
 
 const AdminAssignments = makeAdminAcademicsPage({
   table: "spring_assignments",

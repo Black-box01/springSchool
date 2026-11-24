@@ -843,6 +843,11 @@ html[data-theme="dark"] .ap-divider {
   background: #2a2f3a !important;
 }
 
+/* ---------- Bootstrap utility shims (for components not importing bootstrap.css) ---------- */
+.text-end { text-align: right !important; }
+.text-start { text-align: left !important; }
+.text-center { text-align: center !important; }
+
 /* ---------- Small utilities (StaffAccounts) ---------- */
 .ap-btn.sm {
   padding: 5px 9px;

@@ -76,7 +76,7 @@ export default function SecretaryView() {
             .order("name", { ascending: true }),
           supabase
             .from("spring_staff")
-            .select("id, staff_no, name, sex, designation, department, email, phone, address, class_assigned, subjects, profile_pic, status")
+            .select("id, admission_number, name, sex, designation, department, email, phone, address, class_assigned, subjects, profile_pic, status")
             .order("name", { ascending: true }),
           // assignments table may not exist until the SQL migration runs — never fatal
           Promise.resolve(supabase.from("spring_staff_assignments").select("staff_id, class, subject, assignment_type")).catch(() => ({ data: [], error: null })),
@@ -113,7 +113,7 @@ export default function SecretaryView() {
         (s.name || "").toLowerCase().includes(q) ||
         (s.designation || "").toLowerCase().includes(q) ||
         (s.class_assigned || "").toLowerCase().includes(q) ||
-        (s.staff_no || "").toLowerCase().includes(q)
+        (s.admission_number || "").toLowerCase().includes(q)
     );
   }, [staff, search]);
 
@@ -170,7 +170,7 @@ export default function SecretaryView() {
             <RiSearchLine />
             <input
               type="text"
-              placeholder={tab === "students" ? "Search students by name or class" : "Search staff by name, staff no or role"}
+              placeholder={tab === "students" ? "Search students by name or class" : "Search staff by name, admission number or role"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="ap-input"
@@ -256,7 +256,7 @@ export default function SecretaryView() {
                   <thead>
                     <tr>
                       <th>#</th>
-                      <th>Staff No</th>
+                      <th>Admission No</th>
                       <th>Name</th>
                       <th>Designation</th>
                       <th>Department</th>
@@ -272,7 +272,7 @@ export default function SecretaryView() {
                       return (
                         <tr key={s.id ?? `${s.name}-${i}`}>
                           <td className="ap-num">{i + 1}</td>
-                          <td>{s.staff_no || "—"}</td>
+                          <td>{s.admission_number || "—"}</td>
                           <td>{s.name}</td>
                           <td>{s.designation || "—"}</td>
                           <td>{s.department || "—"}</td>

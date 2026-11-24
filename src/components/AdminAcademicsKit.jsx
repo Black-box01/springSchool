@@ -26,7 +26,8 @@ const CLASSES = CLASS_OPTIONS;
 // Every subject the school teaches (union of all class subject lists).
 const ALL_SUBJECTS = Array.from(new Set(Object.values(schoolSubjects).flat())).sort();
 
-const TERMS = ["First Term", "Second Term", "Third Term"];
+// Terms must match database format: "1st Term", "2nd Term", "3rd Term"
+const TERMS = ["1st Term", "2nd Term", "3rd Term"];
 
 // Upload an attachment to the shared 'cbt' bucket under academics/<table>/,
 // exactly like the staff portal, so files stay in one place for students too.
@@ -122,6 +123,7 @@ export function makeAdminAcademicsPage(config) {
     const [saving, setSaving] = useState(false);
     const [editing, setEditing] = useState(null);
     const [form, setForm] = useState({});
+  const [termFilter, setTermFilter] = useState('');
     const [fileBusy, setFileBusy] = useState(false);
     const [fileNames, setFileNames] = useState({});
     const [pendingDelete, setPendingDelete] = useState(null);
@@ -231,10 +233,11 @@ export function makeAdminAcademicsPage(config) {
       const q = search.trim().toLowerCase();
       return rows.filter((r) => {
         if (clsFilter && canonClass(r.class) !== clsFilter) return false;
+        if (termFilter && r.term !== termFilter) return false;
         if (!q) return true;
         return JSON.stringify(r).toLowerCase().includes(q);
       });
-    }, [rows, search, clsFilter]);
+    }, [rows, search, clsFilter, termFilter]);
 
     const Icon = config.icon;
     return (
@@ -260,6 +263,10 @@ export function makeAdminAcademicsPage(config) {
             <option value="">All classes</option>
             {CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
+          <select className="ap-input" value={termFilter} onChange={(e) => setTermFilter(e.target.value)}>
+            <option value="">All terms</option>
+            {"1st Term", "2nd Term", "3rd Term".map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
           <button className="ap-btn ghost" onClick={load}><RiRefreshLine /> Refresh</button>
         </div>
 
@@ -284,7 +291,7 @@ export function makeAdminAcademicsPage(config) {
                         <td key={c.key}>{c.render ? c.render(r) : String(r[c.key] ?? "—")}</td>
                       ))}
                       <td className="text-end">
-                        <button className="ap-btn sm" onClick={() => openEdit(r)}><RiEditLine /> Edit</button>{" "}
+                        <button className="ap-btn sm blue" onClick={() => openEdit(r)}><RiEditLine /> Edit</button>{" "}
                         <button className="ap-btn sm red" onClick={() => setPendingDelete(r)}><RiDeleteBinLine /> Delete</button>
                       </td>
                     </tr>
