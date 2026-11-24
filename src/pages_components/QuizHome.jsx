@@ -197,7 +197,7 @@ const QuizHome = () => {
 
   const sexOptions = ['Male', 'Female'];
 
-  const currentTermOptions = ['First Term', 'Second Term', 'Third Term'];
+  const currentTermOptions = ['1st Term', '2nd Term', '3rd Term'];
 
   const formItems = [
     { type: 'studentsdropdown', label: 'NAME', placeholder: 'Select Student Name', value: name, setValue: setName, option: studentsOptions.map(student => student.name) },
@@ -316,25 +316,47 @@ const QuizHome = () => {
           </div>
           <div className="row mb-4">
             <div className="col-md-6">
-              {formItems.map((item, index) => (
-                <div className="form-group mb-4 shadow-input" key={index}>
-                  <label htmlFor={`input-${index}`} className="form-label elegant-label">{item.label}</label>
-                  <input
-                    type={item.mainType}
-                    list={`options-${index}`}
-                    id={`input-${index}`}
-                    className="form-control elegant-input"
-                    placeholder={item.placeholder}
-                    value={item.value}
-                    onChange={(e) => item.setValue(e.target.value)}
-                    onBlur={() => handleBlur(item.value, item.setValue, item.option)}
-                  />
-                  <datalist id={`options-${index}`}>
-                    {item.option &&
-                      item.option.map((op, idx) => <option key={idx} value={op} />)}
-                  </datalist>
-                </div>
-              ))}
+              {formItems.map((item, index) => {
+                // If item has options, render a <select> dropdown instead of input+ datalist
+                if (item.option && item.option.length > 0) {
+                  return (
+                    <div className="form-group mb-4 shadow-input" key={index}>
+                      <label htmlFor={`select-${index}`} className="form-label elegant-label">{item.label}</label>
+                      <select
+                        id={`select-${index}`}
+                        className="form-control elegant-input"
+                        value={item.value}
+                        onChange={(e) => item.setValue(e.target.value)}
+                      >
+                        {item.option.map((op, idx) => (
+                          <option key={idx} value={op}>
+                            {op}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="form-group mb-4 shadow-input" key={index}>
+                    <label htmlFor={`input-${index}`} className="form-label elegant-label">{item.label}</label>
+                    <input
+                      type={item.mainType}
+                      list={`options-${index}`}
+                      id={`input-${index}`}
+                      className="form-control elegant-input"
+                      placeholder={item.placeholder}
+                      value={item.value}
+                      onChange={(e) => item.setValue(e.target.value)}
+                      onBlur={() => handleBlur(item.value, item.setValue, item.option)}
+                    />
+                    <datalist id={`options-${index}`}>
+                      {item.option &&
+                        item.option.map((op, idx) => <option key={idx} value={op} />)}
+                    </datalist>
+                  </div>
+                );
+              })}
               <div className="form-group">
                 <label htmlFor="profilePic">Profile Picture</label>
                 {profilePic && <img src={`${imgUrl}${profilePic}`} alt="Profile" className="img-thumbnail mt-2" style={{ width: '150px', height: '150px' }} />}
@@ -401,9 +423,9 @@ const QuizHome = () => {
                 onChange={(e) => setFilterTerm(e.target.value)}
               >
                 <option value="">All Terms</option>
-                <option value="First Term">First Term</option>
-                <option value="Second Term">Second Term</option>
-                <option value="Third Term">Third Term</option>
+                <option value="1st Term">1st Term</option>
+                <option value="2nd Term">2nd Term</option>
+                <option value="3rd Term">3rd Term</option>
               </select>
             </div>
             <div className="col-md-4">

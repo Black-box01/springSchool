@@ -49,12 +49,15 @@ export default function Login() {
           if (allowedAdmin) { go("/home"); return; }
           if (allowedSecretary) { go("/secretary"); return; }
 
+          // Staff/teacher users: redirect to the staff portal (separate project)
           await supabase.auth.signOut();
           const staffPortalUrl = process.env.NEXT_PUBLIC_STAFF_PORTAL_URL;
+          if (staffPortalUrl) {
+            go(staffPortalUrl);
+            return;
+          }
           toast.error(
-            staffPortalUrl
-              ? "Admin access only. Staff and teachers please use the Staff Portal."
-              : "Admin access only. Staff and teachers will use the dedicated Staff Portal (coming soon)."
+            "Admin access only. Staff and teachers please use the Staff Portal."
           );
         } catch (err) {
           console.error("Role check failed after sign-in:", err);

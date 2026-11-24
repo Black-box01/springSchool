@@ -113,23 +113,28 @@ const QuizComponent = () => {
         });
         
         // First, let's see what's actually in the database for this subject
-        const { data: allQuestions, error: checkError } = await supabase
+        let allQuestions = [];
+        let originalAllQuestions = [];
+        
+        const { data: dbAllQuestions, error: checkError } = await supabase
           .from('spring_cbtQuestions')
           .select('subject, class, purpose, term');
         
         if (checkError) {
           console.error('❌ [QuizComponent] Error checking database:', checkError);
-          allQuestions = [];
         } else {
-          console.log('📋 [QuizComponent] All questions in database:', allQuestions.length, 'questions found');
+          console.log('📋 [QuizComponent] All questions in database:', dbAllQuestions?.length || 0, 'questions found');
           // Keep a copy of original unfiltered questions for fallback use
-          const originalAllQuestions = allQuestions;
+          originalAllQuestions = dbAllQuestions || [];
           // Filter client-side by subject if a subject is specified
-          if (subject) {
-            const subjLower = subject.trim().toLowerCase();
-            allQuestions = allQuestions.filter((q) => 
-              q.subject && q.subject.trim().toLowerCase().includes(subjLower)
-            );
+          if (dbAllQuestions) {
+            allQuestions = dbAllQuestions;
+            if (subject) {
+              const subjLower = subject.trim().toLowerCase();
+              allQuestions = dbAllQuestions.filter((q) => 
+                q.subject && q.subject.trim().toLowerCase().includes(subjLower)
+              );
+            }
           }
           console.log('📋 [QuizComponent] Filtered questions after subject filter:', allQuestions.length);
         }
@@ -181,20 +186,21 @@ const QuizComponent = () => {
           result = await searchPapers('id, questions, subject, class, purpose, term, created_at');
         }
 
-        const { data, error } = result;
+        const { data: queryData, error } = result;
         
         if (error) {
           console.error('❌ [QuizComponent] Database error:', error);
           throw error;
         }
         
+        const examData = queryData || [];
         console.log('📊 [QuizComponent] Query result:', { 
-          found: data?.length || 0, 
-          data: data,
+          found: examData.length || 0, 
+          data: examData,
           searchedParams: { subject, newClass, purpose, currentTerm }
         });
         
-        if (!data || data.length === 0) {
+        if (!examData || examData.length === 0) {
           console.warn('⚠️ [QuizComponent] No questions found!');
           console.warn('   Search params:', { subject, newClass, purpose, currentTerm });
           console.warn('   Available in DB:', allQuestions);
@@ -241,12 +247,12 @@ const QuizComponent = () => {
           }
         }
         
-        const chosenRow = (data && data.length > 0)
-          ? [...data].sort((a, b) => new Date(b?.created_at || 0) - new Date(a?.created_at || 0))[0]
+        const chosenRow = (examData && examData.length > 0)
+          ? [...examData].sort((a, b) => new Date(b?.created_at || 0) - new Date(a?.created_at || 0))[0]
           : null;
-        if (data && data.length > 1) {
+        if (examData && examData.length > 1) {
           console.warn('⚠️ [QuizComponent] Several papers match this search, using the newest:',
-            data.map((row) => row.id));
+            examData.map((row) => row.id));
         }
 
         setExamRow(chosenRow);
