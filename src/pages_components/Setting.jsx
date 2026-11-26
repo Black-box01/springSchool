@@ -1,7 +1,7 @@
 // Importing necessary libraries and modules
 import React, { useEffect, useState } from 'react';
 // import { NavbarComponent } from '../components/Navbar'; // Unused import removed
-import { useRouter } from "next/router";
+import { useRouter } from "next/navigation";
 import { supabase } from '../supabaseClient';
 import { CLASS_OPTIONS } from '../utils/classOptions';
 import '../styles/AdminPages.css';
@@ -68,16 +68,10 @@ const [newDetailContent, setNewDetailContent] = useState('');
   const [pw, setPw] = useState({ next: '', confirm: '' });
   const [pwBusy, setPwBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false); 
-  // Safely initialize router
-  let router;
-  let isRouterAvailable = false;
-  
-  try {
-    router = useRouter();
-    isRouterAvailable = router && router.push;
-  } catch (error) {
-    console.warn('NextRouter not available in this context');
-  }  const [devAuth, setDevAuth] = useState([]);  const [lockResult, setLockResult] = useState(false); // Default to false
+  const router = useRouter();
+  const isRouterAvailable = Boolean(router?.push);
+  const [devAuth, setDevAuth] = useState([]);
+  const [lockResult, setLockResult] = useState(false); // Default to false
 
   // Developer check: DEV_EMAILS list or devauth table (same logic as FullStudent)
   const isDevUser = DEV_EMAILS.includes((user?.user_metadata?.email || '').toLowerCase()) ||
@@ -288,68 +282,26 @@ const processImages = async (contentArray) => {
         throw saveError;
       }
       
-      // Save class-specific fees - save ALL fields, not just next_term_fees
-      console.log('Saving class fees:', classFees);
-      let feeErrors = 0;
-      console.log('Number of class fees to save:', classFees.length);
+      // Update existing classes and insert new ones atomically. A separate
+      // lookup followed by insert can race with the unique class_name index.
+      const classFeeRows = classFees.map(({ class_name, next_term_fees }) => ({
+        class_name,
+        next_term_fees: Number(next_term_fees) || 0,
+        updated_at: new Date().toISOString(),
+      }));
 
-      for (const fee of classFees) {
-        // Remove id first if present (can't update identity column)
-        const { id, ...feeData } = fee;
-
-        console.log(`Saving fee for ${fee.class_name}:`, feeData);
-
-        const { existingFee, error: fetchError } = await supabase
+      if (classFeeRows.length > 0) {
+        const { error: classFeesError } = await supabase
           .from('spring_class_specific_fees')
-          .select('*')
-          .eq('class_name', fee.class_name)
-          .single();
+          .upsert(classFeeRows, { onConflict: 'class_name' });
 
-        if (fetchError && fetchError.code !== 'PGRST116') {
-          // PGRST116 means "No rows returned" - that's expected for new fees
-          console.error('Error fetching existing fee:', fetchError);
-          feeErrors++;
-          continue;
-        }
-
-        if (existingFee) {
-          // Update existing fee
-          console.log(`Updating existing fee for ${fee.class_name}`);
-          const { error: updateError } = await supabase
-            .from('spring_class_specific_fees')
-            .update(feeData)
-            .eq('class_name', fee.class_name);
-
-          if (updateError) {
-            console.error('Error updating fee for', fee.class_name, ':', updateError);
-            toast.error(`Error saving fee for ${fee.class_name}`);
-            feeErrors++;
-          } else {
-            console.log(`Successfully updated fee for ${fee.class_name}`);
-          }
-        } else {
-          // Insert new fee
-          console.log(`Creating new fee for ${fee.class_name}`);
-          const { error: insertError } = await supabase
-            .from('spring_class_specific_fees')
-            .insert([{ class_name: fee.class_name, ...feeData }]);
-
-          if (insertError) {
-            console.error('Error inserting fee for', fee.class_name, ':', insertError);
-            toast.error(`Error saving fee for ${fee.class_name}`);
-            feeErrors++;
-          } else {
-            console.log(`Successfully created fee for ${fee.class_name}`);
-          }
+        if (classFeesError) {
+          console.error('Error saving class fees:', classFeesError);
+          throw classFeesError;
         }
       }
 
-      if (feeErrors === 0 && classFees.length > 0) {
-        console.log('All fees saved successfully!');
-        toast.success('Class fees saved successfully!');
-      }
-
-    toast.success('Settings saved successfully!');
+    toast.success(classFeeRows.length > 0 ? 'Settings and class fees saved successfully!' : 'Settings saved successfully!');
     
     // Audit: settings saved
     logAction(supabase, {
@@ -361,7 +313,7 @@ const processImages = async (contentArray) => {
     });
   } catch (e) {
     console.error('Error saving settings:', e);
-    toast.error('Failed to save settings: ' + (e.message || e));
+    toast.error('Failed to save changes: ' + (e.message || e));
   } finally {
       setLoading(false); // Set loading state to false
   }
@@ -780,21 +732,35 @@ const handleRemoveDetail = (index) => {
               {activeTab === 'fees' && (
               <div className="settings-section">
                 <h2 className="settings-subheading">Class-Specific Next Term Fees</h2>
-                <p>Set different fees for each class level:</p>
+                <p>Set different fees for each class level (Creche to Year 6 only):</p>
                 <div className="class-fees-container">
                   {classFees && classFees.length > 0 ? (
-                    classFees.map((fee, index) => (
-                      <div key={index} className="class-fee-item">
-                        <label>{fee.class_name}:</label>
-                        <input
-                          type="number"
-                          value={fee.next_term_fees || 0}
-                          onChange={(e) => updateClassFee(fee.class_name, e.target.value)}
-                          className="settings-input"
-                          placeholder="Fee amount"
-                        />
-                      </div>
-                    ))
+                    // Filter to only show Creche to Year 6
+                    classFees
+                      .filter(fee => {
+                        const className = fee.class_name.toLowerCase();
+                        return className.includes('creche') ||
+                               className.includes('nursery') ||
+                               className.includes('pre-nursery') ||
+                               className.includes('year 1') ||
+                               className.includes('year 2') ||
+                               className.includes('year 3') ||
+                               className.includes('year 4') ||
+                               className.includes('year 5') ||
+                               className.includes('year 6');
+                      })
+                      .map((fee, index) => (
+                        <div key={index} className="class-fee-item">
+                          <label>{fee.class_name}:</label>
+                          <input
+                            type="number"
+                            value={fee.next_term_fees || 0}
+                            onChange={(e) => updateClassFee(fee.class_name, e.target.value)}
+                            className="settings-input"
+                            placeholder="Fee amount"
+                          />
+                        </div>
+                      ))
                   ) : (
                     <p>No class fees configured yet.</p>
                   )}

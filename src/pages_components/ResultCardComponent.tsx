@@ -35,6 +35,7 @@ interface classList {
   term3Subjects: SubjectResult[];
   token: string;
   uploadResult: boolean;
+  publish_state?: Record<string, boolean>;
 }
 
 // Extending the classList interface to include additional optional data that can be passed via props
@@ -278,7 +279,23 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   };
 
 
-  const uploadResult = studentData?.uploadResult;
+  // Check if a result is published, using publish_state JSONB first, then falling back to legacy uploadResult flag.
+// This mirrors the logic in AllResultsReview.jsx:isResultPublished
+const isResultPublished = (studentData: ExtendedStudentData | undefined, term?: string, resultType?: string) => {
+  if (!studentData?.publish_state) return !!studentData?.uploadResult;
+  const publishKey =
+    (term?.toLowerCase().includes("1st") ? "term1" :
+     term?.toLowerCase().includes("2nd") ? "term2" : "term3") +
+    `_${resultType === "midterm" ? "midterm" : "general"}`;
+  const ps = studentData.publish_state;
+  if (ps && typeof ps === "object" && Object.prototype.hasOwnProperty.call(ps, publishKey)) {
+    return ps[publishKey] === true;
+  }
+  // No per-term decision yet: legacy "Finish & Publish Result" flag.
+  return !!studentData?.uploadResult;
+};
+
+const uploadResult = studentData?.uploadResult;
 
   // Function to fetch the settings table
   const fetchSettingsTable = async () => {
@@ -325,7 +342,22 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
         .from('spring_class_specific_fees')
         .select('*');
       if (classFeesError) throw classFeesError;
-      setClassFees(classFeesData || []); // Update state with the fetched data
+
+      // Filter to only show Creche to Year 6 (consistent with MidtermResultCardComponent and Settings)
+      const filteredData = (classFeesData || []).filter(fee => {
+        const className = fee.class_name.toLowerCase();
+        return className.includes('creche') ||
+               className.includes('nursery') ||
+               className.includes('pre-nursery') ||
+               className.includes('year 1') ||
+               className.includes('year 2') ||
+               className.includes('year 3') ||
+               className.includes('year 4') ||
+               className.includes('year 5') ||
+               className.includes('year 6');
+      });
+
+      setClassFees(filteredData); // Update state with the fetched data
     } catch (err: any) {
       console.error('Error fetching class fees data:', err.message || err);
       setClassFees([]); // Set empty array on error
@@ -405,7 +437,20 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
 
   const ff = studentData?.studentClass.toLowerCase();
   const db = classBal[0]?.[ff] - payments[0]?.amountpaid;
-  const debitAmount = studentData?.overall1st?.debitAmount || studentData?.overall2nd?.debitAmount || studentData?.overall3rd?.debitAmount || null;
+
+  // Calculate debit amount from payments - sum of amounts where status is not 'paid' or 'completed'
+  // Also include any debit amount saved in the result
+  const savedDebitAmount = studentData?.overall1st?.debitAmount || studentData?.overall2nd?.debitAmount || studentData?.overall3rd?.debitAmount || null;
+
+  // Calculate from payments: sum of amountpaid where status indicates unpaid/owing
+  const paymentDebitAmount = payments && payments.length > 0
+    ? payments
+        .filter(p => p.status && (p.status.toLowerCase() === 'pending' || p.status.toLowerCase() === 'unpaid' || p.status.toLowerCase() === 'partial' || p.status.toLowerCase() === 'owing'))
+        .reduce((sum, p) => sum + Number(p.amountpaid || 0), 0)
+    : 0;
+
+  // Use saved debit amount if available and > 0, otherwise use calculated payment debit
+  const debitAmount = (savedDebitAmount && Number(savedDebitAmount) > 0) ? Number(savedDebitAmount) : (paymentDebitAmount > 0 ? paymentDebitAmount : null);
 
   // Function to determine class level group - now using primary/secondary grading for all levels
   const getClassLevelGroup = (classKey: string) => {
@@ -702,7 +747,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   };
 
   return (
-    uploadResult ? (
+    isResultPublished(studentData, selectedTerm, resultType) ? (
       <div className="container-fluid result-doc" style={{ fontSize: '10px', lineHeight: '1.1' }}>
         {/* Header Section */}
         <header className="row row-cols-auto mb-3" style={{ justifyContent: 'center', alignItems: 'center' }}>
@@ -766,6 +811,16 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                 <td style={{ color: 'green', lineHeight: '1.1' }}>
                   {studentData?.studentName}
                 </td>
+                <td>
+                  <strong>Class: </strong>{studentData?.studentClass}
+                </td>
+                <td>
+                  <strong>No. of Students in Class: </strong>{studentList?.length}</td>
+                {!isArchive && (
+                  <td>
+                    <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position
+                  </td>
+                )}
                 <td>
                   <strong>Class: </strong>{studentData?.studentClass}
                 </td>
@@ -997,20 +1052,18 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
                 <p><strong>Form Teacher's comment: </strong>{overallScore?.overallRemark}</p>
                 <p><strong>Head of School comment: </strong>{overallScore?.overallPrincipalRemark}</p>
               </div>
-              {!isMidterm && (
-                <div>
-                  {/* <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount}` : '-'}</p> */}
-                  <p><strong>Next Term School Fees: </strong>₦{(() => {
-                    if (studentData?.studentClass && classFees && classFees.length > 0) {
-                      const classFee = classFees.find(fee => 
-                        fee.class_name?.toLowerCase() === studentData.studentClass.toLowerCase()
-                      );
-                      return classFee?.next_term_fees || setting?.nextTermFees || 0;
-                    }
-                    return setting?.nextTermFees || 0;
-                  })()}</p>
-                </div>
-              )}
+              <div>
+                <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount.toLocaleString()}` : '—'}</p>
+                <p><strong>Next Term School Fees: </strong>₦{(() => {
+                  if (studentData?.studentClass && classFees && classFees.length > 0) {
+                    const classFee = classFees.find(fee =>
+                      fee.class_name?.toLowerCase() === studentData.studentClass.toLowerCase()
+                    );
+                    return classFee?.next_term_fees || setting?.nextTermFees || 0;
+                  }
+                  return setting?.nextTermFees || 0;
+                })()}</p>
+              </div>
             </section>
           </>
        {/* )} */}

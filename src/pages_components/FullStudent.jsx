@@ -675,7 +675,7 @@ Student Class: ${studentData.class}`;
             aria-label="Filter students"
           />
         </div>
-        {isAdminUser ? (
+        {(isAdminUser || isDevUser) ? (
           <button onClick={exportToExcel} className="fs-export">
             <RiDownloadLine /> Export to Excel
           </button>

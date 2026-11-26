@@ -3,7 +3,7 @@ import { supabase } from "../supabaseClient.js";
 import { toast } from "react-toastify";
 import Modal from "react-bootstrap/Modal";
 import Spinner from "react-bootstrap/Spinner";
-import { CLASS_OPTIONS, canonicalizeClasses, canonClass } from "../utils/classOptions";
+import { canonicalizeClasses, canonClass } from "../utils/classOptions";
 import { logAction } from "../api/auditLog";
 import {
   RiEyeLine,
@@ -21,10 +21,10 @@ import {
 // per term + per type (jmis_result.publish_state JSONB keys like
 // term1_midterm / term2_general — see jmis_result_publish_state.sql); the
 // table names arrive as props so this file mirrors verbatim into every
-// build. Published cards are hidden by default; the sliding "Show published"
-// toggle reveals them with an Unpublish action. No bulk e-mails here — the
-// legacy whole-row "Finish & Publish Result" flow keeps that job; this grid
-// only flips the per-term flags and writes an audit entry.
+// build. Review opens with every result visible; the "Show published"
+// toggle can hide published cards to focus on pending work. No bulk e-mails
+// here — the legacy whole-row "Finish & Publish Result" flow keeps that job;
+// this grid only flips the per-term flags and writes an audit entry.
 
 // ---- publish-state helpers (kept in sync with the student app's
 // ---- src/utils/resultPublish.js; the admin app cannot import across apps)
@@ -186,7 +186,6 @@ function ResultCard({
 }) {
   const rows = useMemo(() => {
     const subjects = entry[isMidterm ? "midterm" : "general"] || [];
-    let total = 0;
     const view = subjects.map((s) => {
       let score;
       let grade;
@@ -197,9 +196,9 @@ function ResultCard({
         score = num(s.total) || num(s.test) + num(s.project) + num(s.examination);
         grade = s.grade || determineGrade(score);
       }
-      total += score;
       return { name: prettySubject(s.subjectName), score, grade };
     });
+    const total = view.reduce((sum, subject) => sum + subject.score, 0);
     return { view, total };
   }, [entry, isMidterm]);
 
@@ -304,7 +303,7 @@ export default function AllResultsReview({
   const [activeClass, setActiveClass] = useState("");
   const [term, setTerm] = useState(defaultTerm && TERM_OPTIONS.includes(defaultTerm) ? defaultTerm : "1st term");
   const [resultType, setResultType] = useState(defaultPurpose === "midterm" ? "midterm" : "general");
-  const [showPublished, setShowPublished] = useState(false);
+  const [showPublished, setShowPublished] = useState(true);
   const [notReady, setNotReady] = useState({});  // `${pubKey}::${id}` -> true
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busyId, setBusyId] = useState(null);    // single-card publish/unpublish in flight
@@ -388,9 +387,8 @@ export default function AllResultsReview({
       }
     })();
     return () => { cancelled = true; };
-    // term/resultType intentionally excluded: cards derive their slice from the
-    // already-loaded rows client-side; one bulk fetch per open is the design.
-  }, [show, resultTable, studentTable]);
+    // The selected term/type determines which subject slice is loaded.
+  }, [show, resultTable, studentTable, term, isMidterm]);
 
   // Entries for the active class, split by publish state for the current key
   const classEntries = useMemo(
@@ -443,7 +441,7 @@ export default function AllResultsReview({
         .update({ publish_state: merged })
         .eq("id", entry.row.id)
         .select("id, publish_state")
-        .single();
+        .maybeSingle();
       if (error) {
         if (/publish_state/i.test(error.message || "")) {
           toast.error(`Column publish_state is missing — run ${resultTable}_publish_state.sql in Supabase first.`);
@@ -526,7 +524,7 @@ export default function AllResultsReview({
 
   return (
     <>
-      <Modal show={show} onHide={onHide} size="xl" centered dialogStyle={{ maxWidth: "94vw" }} contentClassName="res-modal-content">
+      <Modal show={show} onHide={onHide} size="xl" centered dialogClassName="res-modal-content">
         <div className="res-modal-head">
           <div className="t"><RiEyeLine /> All Results Review</div>
           <div className="s">

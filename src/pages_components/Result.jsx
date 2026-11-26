@@ -39,7 +39,6 @@ import {
   RiInformationLine,
   RiEmotionHappyLine,
   RiRunLine,
-  RiBankLine,
 } from 'react-icons/ri';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
@@ -140,7 +139,6 @@ export default function Result() {
   const [studentIdMap, setStudentIdMap] = useState({});
   const [clampedCells, setClampedCells] = useState({}); // cells capped by SCORE_MAX
   const [scores, setScores] = useState({
-    debitAmount: { value: "" },
     // Initialize all psychomotor and affective domain fields
     handWriting: { value: "" },
     verbalFrequency: { value: "" },
@@ -240,21 +238,23 @@ export default function Result() {
     fetchDevAuth();
   }, []);
 
-  // Check if the current user is a teacher
-  const isTeacher = user && teacherAuth && teacherAuth.some && teacherAuth.some(auth => auth.email === user?.user_metadata?.email);
-  const isDev = user && devAuth && devAuth.some && devAuth.some(auth => auth.email === user?.user_metadata?.email);
+  const currentUserEmail = user?.user_metadata?.email || user?.email || "";
+  const isTeacher = Boolean(currentUserEmail && teacherAuth.some(auth => auth.email === currentUserEmail));
+  const isDev = Boolean(currentUserEmail && devAuth.some(auth => auth.email === currentUserEmail));
+  const isAdminUser = Boolean(
+    (currentUserEmail && userAuth.some(auth => auth.email === currentUserEmail))
+    || isDevAccount(currentUserEmail)
+  );
+  const canReviewAllResults = isTeacher || isDev || isAdminUser;
 
   // Get current user's email for audit trail
-  const getCurrentUserEmail = () => {
-    return user?.user_metadata?.email || 'Unknown User';
-  };
+  const getCurrentUserEmail = () => currentUserEmail || 'Unknown User';
 
   // Resolve the acting user's role for audit logging
   const getAuditRole = () => {
-    const em = getCurrentUserEmail();
-    if ((devAuth || []).some((a) => a.email === em)) return "developer";
-    if ((userAuth || []).some((a) => a.email === em)) return "admin";
-    if ((teacherAuth || []).some((a) => a.email === em)) return "teacher";
+    if ((devAuth || []).some((a) => a.email === currentUserEmail)) return "developer";
+    if ((userAuth || []).some((a) => a.email === currentUserEmail)) return "admin";
+    if ((teacherAuth || []).some((a) => a.email === currentUserEmail)) return "teacher";
     return "";
   };
 
@@ -765,7 +765,8 @@ export default function Result() {
                   ? "overall2nd"
                   : "overall3rd";
 
-            const overallResult = result[overallKey];
+            const rawOverallResult = result[overallKey];
+            const overallResult = Array.isArray(rawOverallResult) ? rawOverallResult[0] : rawOverallResult;
 
             if (overallResult) {
               ["daysPresent", "daysAbsent", "punctuality", "neatness", "honesty", "coOperation",
@@ -918,7 +919,8 @@ export default function Result() {
                   ? "overall2nd"
                   : "overall3rd";
 
-            const overallResult = result[overallKey];
+            const rawOverallResult = result[overallKey];
+            const overallResult = Array.isArray(rawOverallResult) ? rawOverallResult[0] : rawOverallResult;
 
             if (overallResult) {
               ["daysPresent", "daysAbsent", "punctuality", "neatness", "honesty", "coOperation",
@@ -1386,7 +1388,6 @@ export default function Result() {
       handlingTools: scores["handlingTools"]?.value || "",
       drawingPainting: scores["drawingPainting"]?.value || "",
       musicalSkills: scores["musicalSkills"]?.value || "",
-      debitAmount: scores["debitAmount"]?.value || "",
     }
 
     const updatedResultData = {
@@ -1597,16 +1598,31 @@ Number of Subjects: ${termSubjects.length}`;
             </h1>
             <p className="res-sub">Record, review and publish student results for each term.</p>
           </div>
-          <div className="res-pills">
-            {studentClassFilter && (
-              <span className="res-pill"><RiGraduationCapLine /> {studentClassFilter}</span>
+          <div className="res-head-tools">
+            <div className="res-pills">
+              {studentClassFilter && (
+                <span className="res-pill"><RiGraduationCapLine /> {studentClassFilter}</span>
+              )}
+              {termFilter && (
+                <span className="res-pill"><RiTimeLine /> {termFilter}</span>
+              )}
+              <span className="res-pill alt">
+                {purpose === "midterm" ? "Midterm Result" : "Full Term Result"}
+              </span>
+            </div>
+            {canReviewAllResults && (
+              <div className="res-review-action">
+                <button
+                  type="button"
+                  className="res-btn primary"
+                  onClick={() => setShowReviewModal(true)}
+                  title="Preview results for every class without selecting a student"
+                >
+                  <RiEyeLine /> All Results Review
+                </button>
+                <span>No student details needed</span>
+              </div>
             )}
-            {termFilter && (
-              <span className="res-pill"><RiTimeLine /> {termFilter}</span>
-            )}
-            <span className="res-pill alt">
-              {purpose === "midterm" ? "Midterm Result" : "Full Term Result"}
-            </span>
           </div>
         </div>
 
@@ -1694,7 +1710,7 @@ Number of Subjects: ${termSubjects.length}`;
 
         {/* Role-aware action bar */}
         <div className="res-actions">
-          {(userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email) || isDevAccount(user?.user_metadata?.email)) && (
+          {isAdminUser && (
             <button className="res-btn green" onClick={finalizeAndPublishResult}>
               <RiCheckLine /> Finish & Publish Result
             </button>
@@ -1714,7 +1730,7 @@ Number of Subjects: ${termSubjects.length}`;
               </>
             )}
           </button>
-          {(isTeacher || isDev || (userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email) || isDevAccount(user?.user_metadata?.email))) && (
+          {canReviewAllResults && (
             <>
               <button
                 className="res-btn amber"
@@ -1722,12 +1738,6 @@ Number of Subjects: ${termSubjects.length}`;
                 disabled={!selectedStudent || !studentClassFilter || !termFilter}
               >
                 <RiEyeLine /> Preview Result
-              </button>
-              <button
-                className="res-btn primary"
-                onClick={() => setShowReviewModal(true)} // Open the all-results publish grid
-              >
-                <RiEyeLine /> All Results Review
               </button>
               <button
                 className={`res-btn soft${showClassStats ? " on" : ""}`}
@@ -2255,17 +2265,29 @@ Number of Subjects: ${termSubjects.length}`;
         "attitudeToSchoolWork",
       ].map((option) => (
         <div className="res-field" key={option}>
-          <label htmlFor={option} className="res-label">
+          <label className="res-label">
             {option.replace(/_/g, " ")}
           </label>
-          <input
-            id={option}
-            type="number"
-            className="res-input"
-            value={scores?.[option]?.value ?? ""}
-            placeholder={`Rate from 1 to 5`}
-            onChange={(e) => handleInputChange(option, "value", e.target.value)}
-          />
+          <div className="radio-group">
+            {[1, 2, 3, 4, 5].map((level) => {
+              const isSelected = scores?.[option]?.value === String(level);
+              return (
+                <label
+                  key={level}
+                  className={`radio-option ${isSelected ? 'selected' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name={option}
+                    value={level}
+                    checked={isSelected}
+                    onChange={(e) => handleInputChange(option, "value", e.target.value)}
+                  />
+                  <span>{level}</span>
+                </label>
+              );
+            })}
+          </div>
         </div>
       ))}
       </div>
@@ -2284,43 +2306,34 @@ Number of Subjects: ${termSubjects.length}`;
         "musicalSkills",
       ].map((option) => (
         <div className="res-field" key={option}>
-          <label htmlFor={option} className="res-label">
+          <label className="res-label">
             {option.replace(/_/g, " ")}
           </label>
-          <input
-            id={option}
-            type="number"
-            className="res-input"
-            value={scores?.[option]?.value ?? ""}
-            placeholder={`Rate from 1 to 5`}
-            onChange={(e) => handleInputChange(option, "value", e.target.value)}
-          />
+          <div className="radio-group">
+            {[1, 2, 3, 4, 5].map((level) => {
+              const isSelected = scores?.[option]?.value === String(level);
+              return (
+                <label
+                  key={level}
+                  className={`radio-option ${isSelected ? 'selected' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name={option}
+                    value={level}
+                    checked={isSelected}
+                    onChange={(e) => handleInputChange(option, "value", e.target.value)}
+                  />
+                  <span>{level}</span>
+                </label>
+              );
+            })}
+          </div>
         </div>
       ))}
       </div>
     </div>
     
-    {/* Debit Amount Section - Only visible to spring_userauth users */}
-    {(userAuth && userAuth.some && userAuth.some(auth => auth.email === user?.user_metadata?.email) || isDevAccount(user?.user_metadata?.email)) && (
-      <div className="res-eval">
-        <h5><span className="ic red"><RiBankLine /></span> Debit Amount</h5>
-        <div className="res-grid2">
-          <div className="res-field">
-            <label htmlFor="debitAmount" className="res-label">
-              Amount
-            </label>
-            <input
-              id="debitAmount"
-              type="number"
-              className="res-input"
-              value={scores?.debitAmount?.value ?? ""}
-              placeholder="Enter debit amount"
-              onChange={(e) => handleInputChange("debitAmount", "value", e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
-    )}
   </div>
 </div>
         <Modal show={showPreviewModal} onHide={handleClosePreviewModal} size="xl" centered contentClassName="res-modal-content">

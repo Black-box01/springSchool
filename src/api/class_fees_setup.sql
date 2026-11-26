@@ -9,24 +9,25 @@ CREATE TABLE IF NOT EXISTS spring_class_specific_fees (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Insert default fees for common classes if they don't exist
+-- The admin settings page upserts on class_name to avoid duplicate-key errors.
+CREATE UNIQUE INDEX IF NOT EXISTS unique_class_name
+ON spring_class_specific_fees (class_name);
+
+-- Insert default fees for common classes if they don't exist (Creche to Year 6 only)
 INSERT INTO spring_class_specific_fees (class_name, next_term_fees)
 SELECT class_name, 0.00
-FROM (VALUES 
+FROM (VALUES
   ('Creche', 0.00),
   ('Nursery 1', 0.00),
   ('Nursery 2', 0.00),
-  ('Pre-Nursery 1', 0.00),
-  ('Pre-Nursery 2', 0.00),
+  ('PreNursery1', 0.00),
+  ('PreNursery2', 0.00),
   ('Year 1', 0.00),
   ('Year 2', 0.00),
   ('Year 3', 0.00),
   ('Year 4', 0.00),
   ('Year 5', 0.00),
-  ('Year 6', 0.00),
-  ('Year 7', 0.00),
-  ('Year 8', 0.00),
-  ('Year 9', 0.00)
+  ('Year 6', 0.00)
 ) AS default_classes(class_name, default_fee)
 ON CONFLICT (class_name) DO NOTHING;
 

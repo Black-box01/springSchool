@@ -290,8 +290,22 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
         throw error;
       }
 
+      // Filter to only show Creche to Year 6
+      const filteredData = (data || []).filter(fee => {
+        const className = fee.class_name.toLowerCase();
+        return className.includes('creche') ||
+               className.includes('nursery') ||
+               className.includes('pre-nursery') ||
+               className.includes('year 1') ||
+               className.includes('year 2') ||
+               className.includes('year 3') ||
+               className.includes('year 4') ||
+               className.includes('year 5') ||
+               className.includes('year 6');
+      });
+
       // Update state with the fetched data
-      setClassFees(data || []);
+      setClassFees(filteredData);
     } catch (err: any) {
       console.error('Error fetching class fees table:', err.message || err);
       setClassFees([]); // Set empty array on error
