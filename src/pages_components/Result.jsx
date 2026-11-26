@@ -1414,13 +1414,19 @@ export default function Result() {
     try {
       if (fetchedResultId) {
         // Update record
-        const { error } = await supabase
+        const { data: updatedRows, error } = await supabase
           .from("spring_result")
           .update(updatedResultData)
-          .eq("id", fetchedResultId);
+          .eq("id", fetchedResultId)
+          .select("id");
 
         if (error) {
           toast.error("Error in Response, Reload application! ");
+          setIsUploading(false);
+          return;
+        }
+        if (!updatedRows || updatedRows.length === 0) {
+          toast.error("Result record was not updated. Reload the page and try again.");
           setIsUploading(false);
           return;
         }
@@ -1471,6 +1477,11 @@ ${detailedScores}`;
 
         if (error) {
           toast.error("Error in Response, Reload application! ");
+          setIsUploading(false);
+          return;
+        }
+        if (!created || created.length === 0) {
+          toast.error("Result insert was not confirmed. No email was sent.");
           setIsUploading(false);
           return;
         }
@@ -1545,12 +1556,16 @@ ${detailedScores}`;
 
       if (fetchError) throw fetchError;
 
-      const { /* data, */ error } = await supabase
+      const { data: publishedRows, error } = await supabase
         .from("spring_result")
         .update({ uploadResult: true })
-        .eq("id", fetchedResultId);
+        .eq("id", fetchedResultId)
+        .select("id");
 
       if (error) throw error;
+      if (!publishedRows || publishedRows.length === 0) {
+        throw new Error("Result record was not found or could not be published.");
+      }
       
       // Determine which term has data
       let termInfo = "Unknown Term";
