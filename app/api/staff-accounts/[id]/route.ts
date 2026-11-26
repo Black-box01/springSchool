@@ -88,7 +88,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (!staff.auth_user_id) {
         return NextResponse.json({ error: 'This staff member has no portal login yet — create it first' }, { status: 400 });
       }
-      const tempPassword = generateTempPassword();
+      const tempPassword = generateTempPassword('SMS');
       const { error: resetErr } = await admin.auth.admin.updateUserById(staff.auth_user_id, {
         password: tempPassword,
       });

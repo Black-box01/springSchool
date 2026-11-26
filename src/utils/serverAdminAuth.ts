@@ -157,12 +157,12 @@ export async function requireDevCaller(request: Request): Promise<{ user: User; 
   }
 }
 
-// Simple unguessable one-time password: Jmi- + 8 chars from an unambiguous set.
-export function generateTempPassword(): string {
+// Simple unguessable one-time password: prefix + 8 chars from an unambiguous set.
+export function generateTempPassword(prefix = 'Jmi'): string {
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
   let suffix = '';
   for (const b of bytes) suffix += alphabet[b % alphabet.length];
-  return `Jmi-${suffix}`;
+  return `${prefix}-${suffix}`;
 }

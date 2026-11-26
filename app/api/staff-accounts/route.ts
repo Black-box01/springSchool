@@ -9,7 +9,7 @@ import { saveStaffCredential } from '@/src/utils/staffCredentials';
 // read back (see GET /api/staff-credentials). It is forgotten the moment the
 // staff member sets their own password. Body:
 // { name, sex, address, class_assigned, designation, department, subjects[],
-//   email, phone, profile_pic?, date_of_appointment? }
+//   phone, profile_pic?, date_of_appointment? }
 export async function POST(request: Request) {
   try {
     const caller = await requireAdminCaller(request);
@@ -18,12 +18,12 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { name, sex, address, class_assigned, designation, department, subjects, email, phone, profile_pic, date_of_appointment, admission_number } = body || {};
+    const { name, sex, address, class_assigned, designation, department, subjects, phone, profile_pic, date_of_appointment, admission_number } = body || {};
 
     if (!name) {
       return NextResponse.json({ error: 'NAME is required' }, { status: 400 });
     }
-    // When no email is supplied, auto-derive one from the staff name
+    // New staff logins always derive their email from the full name
     // (e.g. "Mrs. Joy Ben" -> joyben@springschool.com, "Obi Kalu" -> obikalu@springschool.com).
     // Strips common titles (Mr., Mrs., Ms., Dr., Prof., Sir) and all spaces/special chars.
     const deriveEmail = (rawName: string) => {
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
       base = base.replace(/\s+/g, "").replace(/[^a-z0-9.]/g, "");
       return base ? `${base}@springschool.com` : "";
     };
-    const derivedEmail = email || deriveEmail(name);
+    const derivedEmail = deriveEmail(name);
     if (!derivedEmail) {
       return NextResponse.json({ error: 'EMAIL is required' }, { status: 400 });
     }
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'A staff member with this email already exists' }, { status: 409 });
     }
 
-    const tempPassword = generateTempPassword();
+    const tempPassword = generateTempPassword('SMS');
 
     // Supabase Auth can intermittently fail to persist the auth user
     // ("Database error creating new user"). Retry with backoff so a transient

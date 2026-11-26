@@ -45,7 +45,7 @@ import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 
 const ALL_SUBJECTS = Array.from(new Set(Object.values(schoolSubjects).flat())).sort();
 
-// Derive a login email from a staff name when none is supplied.
+// Derive the login email from a staff member's full name on creation.
 // Strips common titles (Mr., Dr., Prof., etc.) and spaces.
 // "Mr. Nwachukwu Onyekachi" -> nwachukwuonyekachi@springschool.com
 // "Obi Kalu" -> obikalu@springschool.com
@@ -297,10 +297,8 @@ export default function StaffAccounts() {
 
   const openCreate = () => {
     setEditing(null);
-    // Derive a default email from an empty/placeholder name so the field
-    // isn't blank when the modal opens; the admin can overwrite it.
-    const defaultEmail = "";
-    setForm({ ...emptyForm, assignments: [], email: defaultEmail });
+    // The email field starts empty and follows the full name as it is entered.
+    setForm({ ...emptyForm, assignments: [], email: "" });
     setAssignDraft({ classes: [], subjects: [], students: [] });
     setCohortKey(null);
     setCohortSearch("");
@@ -448,9 +446,8 @@ export default function StaffAccounts() {
   const doSave = async () => {
     setSaving(true);
     try {
-      // When no email was typed, derive it from the name (create path).
-      let emailForSave = form.email;
-      if (!emailForSave && form.name) emailForSave = deriveEmail(form.name);
+      // New staff always get a name-based login email; existing staff can edit theirs.
+      const emailForSave = editing ? form.email : deriveEmail(form.name);
       if (!emailForSave) {
         toast.error("NAME is required");
         return;
@@ -1011,10 +1008,9 @@ export default function StaffAccounts() {
                 value={form.name}
                 onChange={(e) => {
                   const v = e.target.value;
-                  // Auto-derive the login email from the name while creating
-                  // (only until the admin types an email of their own).
+                  // Keep the generated login email in sync with the full name.
                   const next = { ...form, name: v };
-                  if (!editing && !form.email) next.email = deriveEmail(v);
+                  if (!editing) next.email = deriveEmail(v);
                   setForm(next);
                 }}
                 placeholder="e.g. Mrs. Jane Doe"
@@ -1080,11 +1076,11 @@ export default function StaffAccounts() {
             </div>
             <div className="ap-field">
               <label className="ap-label">Email *</label>
-              <input className="ap-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="obikalu@springschool.com" />
+              <input className="ap-input" type="email" value={form.email} readOnly={!editing} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="mikejohn@springschool.com" />
               {editing ? (
                 <span className="ap-hint">Login email can be changed here. Changing it also updates the teacher-access record for this staff member to the new email.</span>
               ) : (
-                <span className="ap-hint">Left blank, the login email is derived from the full name (e.g. Obi Kalu → obikalu@springschool.com). Staff can also always sign in with their full name.</span>
+                <span className="ap-hint">Generated from the full name (e.g. Mike John → mikejohn@springschool.com). Staff can also always sign in with their full name.</span>
               )}
             </div>
             <div className="ap-field">
