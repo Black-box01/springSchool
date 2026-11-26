@@ -26,6 +26,7 @@ export default function NewStudent() {
   const [user, setUser] = useState();
   const [teacherAuth, setTeacherAuth] = useState([]);
   const [name, setName] = useState("");
+  const [admissionNumber, setAdmissionNumber] = useState("");
   const [className, setClassName] = useState("");
   const [sex, setSex] = useState("");
   const [parentContact, setParentContact] = useState("");
@@ -159,6 +160,7 @@ export default function NewStudent() {
 
       const studentData = {
         name,
+        admission_number: admissionNumber.trim() || null,
         class: className,
         sex,
         parentcontact: parentContact,
@@ -183,7 +185,7 @@ export default function NewStudent() {
           role: getAuditRole(),
           action: "student_add",
           targetTable: "spring_student",
-          details: { name, class: className, sex, parentcontact: parentContact },
+          details: { name, admission_number: admissionNumber.trim() || null, class: className, sex, parentcontact: parentContact },
         });
         
         // Send email notification for new student
@@ -192,12 +194,14 @@ export default function NewStudent() {
         const emailMessage = `A new student record has been added by ${currentUserEmail}:
 
 Student Name: ${name}
+Admission Number: ${admissionNumber.trim() || 'N/A'}
 Class: ${className}
 Gender: ${sex}
 Parent Contact: ${parentContact}`;
         await sendEmailNotification(supabase, emailSubject, emailMessage);
         
         setName("");
+        setAdmissionNumber("");
         setClassName("");
         setSex("");
         setParentContact("");
@@ -383,6 +387,13 @@ Token: ${student.token}`;
       setValue: setName,
     },
     {
+      type: "text",
+      label: "ADMISSION NUMBER",
+      placeholder: "e.g. SMS/2026/001",
+      value: admissionNumber,
+      setValue: setAdmissionNumber,
+    },
+    {
       type: "dropdown",
       label: "CLASS",
       value: className,
@@ -496,7 +507,7 @@ Token: ${student.token}`;
                                   </option>
                                 ))}
                               </select>
-                            ) : item.type === "studentsdropdown" ? (
+                            ) : item.type === "studentsdropdown" || item.type === "text" ? (
                               <input
                                 type="text"
                                 className="ap-input"

@@ -213,6 +213,7 @@ export default function FullStudent() {
     setUpdatedData({ 
       id: student.id, 
       name: student.name, 
+      admission_number: student.admission_number || "",
       class: student.class, 
       sex: student.sex, 
       parentcontact: student.parentcontact,
@@ -327,6 +328,7 @@ export default function FullStudent() {
         .from('spring_student')
         .update({ 
           name: updatedData.name, 
+          admission_number: updatedData.admission_number?.trim() || null,
           class: updatedData.class, 
           sex: updatedData.sex, 
           parentcontact: updatedData.parentcontact,
@@ -359,6 +361,7 @@ export default function FullStudent() {
         const message = `Student information has been updated by ${currentUserEmail}:
 
 Student Name: ${updatedData.name}
+Admission Number: ${updatedData.admission_number?.trim() || 'N/A'}
 Class: ${updatedData.class}
 Gender: ${updatedData.sex}
 Parent Contact: ${updatedData.parentcontact}
@@ -381,6 +384,7 @@ Token Count: ${updatedData.tokenCount || 0}`;
         recordId: updatedData.id,
         details: {
           name: updatedData.name,
+          admission_number: updatedData.admission_number?.trim() || null,
           class: updatedData.class,
           passportUpdated: !!newPassportFile,
           passportRemoved: !!passportRemoved,
@@ -583,7 +587,8 @@ Student Class: ${studentData.class}`;
 
   const filtered = students.filter(student =>
     (student.name || "").toLowerCase().includes(filter.toLowerCase()) || // Filter by name
-    (student.class || "").toLowerCase().includes(filter.toLowerCase()) // Filter by class
+    (student.class || "").toLowerCase().includes(filter.toLowerCase()) || // Filter by class
+    (student.admission_number || "").toLowerCase().includes(filter.toLowerCase()) // Filter by admission number
   );
   // Order by canonical class sequence (Creche → Year 12), then alphabetically
   // by name. canonClass normalises messy stored variants ("YEAR 7", "PRE-NURSERY 2",
@@ -669,7 +674,7 @@ Student Class: ${studentData.class}`;
           <span className="fs-search-ic"><RiSearchLine /></span>
           <input
             type="text"
-            placeholder="Search by name or class…"
+            placeholder="Search by name, class or admission number…"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             aria-label="Filter students"
@@ -699,6 +704,7 @@ Student Class: ${studentData.class}`;
                 <th>#</th>
                 <th>Passport</th>
                 <th>Name</th>
+                <th>Admission Number</th>
                 <th>Class</th>
                 <th>Gender</th>
                 <th>Parent Contact</th>
@@ -726,6 +732,7 @@ Student Class: ${studentData.class}`;
                       />
                     </td>
                     <td className="fs-name">{student.name}</td>
+                    <td>{student.admission_number || "—"}</td>
                     <td>{student.class}</td>
                     <td><span className={`fs-badge ${genderBadge(student.sex)}`}>{student.sex || "—"}</span></td>
                     <td className="fs-muted">{student.parentcontact || "—"}</td>
@@ -764,7 +771,7 @@ Student Class: ${studentData.class}`;
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={isDevUser ? 9 : 7}>
+                  <td colSpan={isDevUser ? 10 : 8}>
                     <div className="fs-empty">
                       <span className="fs-empty-ic"><RiInboxLine /></span>
                       {students.length === 0 ? "No students registered yet." : "No students match your search."}
@@ -833,6 +840,15 @@ Student Class: ${studentData.class}`;
                 className="form-control"
                 value={updatedData.name || ""}
                 onChange={(e) => setUpdatedData({ ...updatedData, name: e.target.value })}
+              />
+            </div>
+            <div className="fs-field">
+              <label>Admission Number</label>
+              <input
+                type="text"
+                className="form-control"
+                value={updatedData.admission_number || ""}
+                onChange={(e) => setUpdatedData({ ...updatedData, admission_number: e.target.value })}
               />
             </div>
             <div className="fs-field">
