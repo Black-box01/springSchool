@@ -12,7 +12,7 @@ import {
   RiShieldCheckLine,
 } from "react-icons/ri";
 import { supabase } from "../supabaseClient.js";
-import { fetchAuthRoles, isAdmin, isDev } from "../utils/authUtils";
+import { fetchAuthRoles, isDev } from "../utils/authUtils";
 
 const SCHOOL_NAME = "Spring Montessori School";
 const DEV_SUPPORT_EMAIL = "rhemaexpertsolutions@gmail.com";
@@ -238,10 +238,10 @@ const styles = {
   photo: {
     position: "absolute",
     inset: 0,
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-    objectPosition: "center 28%",
+    backgroundImage: "url('/site/gallery-graduation.jpg')",
+    backgroundSize: "cover",
+    backgroundRepeat: "no-repeat",
+    backgroundPosition: "center 28%",
   },
   photoOverlay: {
     position: "absolute",
@@ -369,12 +369,7 @@ function ScratchCard({ student, schoolSettings, innerRef }) {
         </div>
 
         <div style={styles.photoPanel}>
-          <img
-            src="/site/gallery-graduation.jpg"
-            alt="Spring Montessori School pupils"
-            crossOrigin="anonymous"
-            style={styles.photo}
-          />
+          <div style={styles.photo} role="img" aria-label="Spring Montessori School pupils" />
           <div style={styles.photoOverlay} />
           <div style={styles.photoContent}>
             <div style={styles.contact}>
@@ -396,7 +391,7 @@ function ScratchCard({ student, schoolSettings, innerRef }) {
 
 const ScratchCards = () => {
   const [user, setUser] = useState(null);
-  const [roles, setRoles] = useState({ adminEmails: [], devEmails: [], disabledEmails: [] });
+  const [roles, setRoles] = useState({ devEmails: [], disabledEmails: [] });
   const [ready, setReady] = useState(false);
   const [students, setStudents] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -411,9 +406,7 @@ const ScratchCards = () => {
   const exportRefs = useRef({});
 
   const email = user?.user_metadata?.email || user?.email;
-  const allowed =
-    isAdmin(email, roles.adminEmails, roles.disabledEmails) ||
-    isDev(email, roles.devEmails, roles.disabledEmails);
+  const allowed = isDev(email, roles.devEmails, roles.disabledEmails);
 
   useEffect(() => {
     const init = async () => {
@@ -575,7 +568,7 @@ const ScratchCards = () => {
     return (
       <div className="p-5 text-center">
         <h4>Access denied</h4>
-        <p className="text-muted mb-0">This page is reserved for administrators and the developer account.</p>
+        <p className="text-muted mb-0">This page is reserved for the super administrator (developer) account.</p>
       </div>
     );
   }

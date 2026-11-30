@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "../supabaseClient";
+import { getEffectiveTheme, toggleTheme } from "../utils/theme";
 import "../styles/BottomNav.css";
 import {
   RiDashboardLine,
@@ -33,6 +34,8 @@ import {
   RiRocketLine,
   RiLogoutBoxRLine,
   RiBriefcaseLine,
+  RiSunLine,
+  RiMoonLine,
 } from "react-icons/ri";
 
 // Navigation shown to everyone who can reach the dashboard. Because the sidebar
@@ -89,6 +92,7 @@ const SECRETARY_NAV = [
 const BottomNav = ({ isDev, isSecretary, isOwner }) => {
   const router = useRouter();
   const pathname = usePathname();
+  const [theme, setThemeUI] = useState(() => getEffectiveTheme());
 
   const signOutUser = async () => {
     await supabase.auth.signOut();
@@ -120,6 +124,16 @@ const BottomNav = ({ isDev, isSecretary, isOwner }) => {
       <button type="button" className="bnav-item bnav-signout" onClick={signOutUser} aria-label="Sign out">
         <RiLogoutBoxRLine />
         <span>Sign Out</span>
+      </button>
+      <button
+        type="button"
+        className="bnav-item bnav-theme"
+        onClick={() => setThemeUI(toggleTheme())}
+        aria-label="Toggle dark/light mode"
+        title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      >
+        {theme === "dark" ? <RiSunLine /> : <RiMoonLine />}
+        <span>{theme === "dark" ? "Light" : "Dark"}</span>
       </button>
     </nav>
   );

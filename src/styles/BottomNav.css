@@ -90,6 +90,13 @@
 .bnav-signout.active { background: transparent; }
 .bnav-signout.active::before { display: none; }
 
+/* Theme toggle sits with the account actions at the end of the tab dock. */
+.bnav-theme {
+  color: #b77900;
+  margin-left: 4px;
+}
+.bnav-theme:hover { background: rgba(183, 121, 0, 0.12); }
+
 /* Dark theme */
 html[data-theme="dark"] .bnav {
   --bnav-brand: #86a8ea;
@@ -101,3 +108,5 @@ html[data-theme="dark"] .bnav {
 html[data-theme="dark"] .bnav-item { color: var(--text-secondary, #9aa4b2); }
 html[data-theme="dark"] .bnav-signout { color: #ff6b6b; }
 html[data-theme="dark"] .bnav-signout:hover { background: rgba(255, 107, 107, 0.14); }
+html[data-theme="dark"] .bnav-theme { color: #fbbf24; }
+html[data-theme="dark"] .bnav-theme:hover { background: rgba(251, 191, 36, 0.14); }
