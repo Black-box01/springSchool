@@ -130,9 +130,9 @@ const styles = {
     lineHeight: 1.15,
     fontWeight: 800,
     color: "#001453",
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
+    overflowWrap: "break-word",
+    wordBreak: "break-word",
+    whiteSpace: "normal",
   },
   pinPanel: {
     height: "13mm",
