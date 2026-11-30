@@ -25,6 +25,7 @@ import {
   RiFileTextLine,
   RiSettings4Line,
   RiIdCardLine,
+  RiKeyLine,
   RiDatabase2Line,
   RiShieldCheckLine,
   RiShieldUserLine,
@@ -65,6 +66,7 @@ const MAIN_NAV = [
 // Sensitive tools – visible only to super_admins (developers).
 const DEV_NAV = [
   { path: "/idcards", icon: RiIdCardLine, label: "ID Cards" },
+  { path: "/scratchcards", icon: RiKeyLine, label: "Scratch Cards" },
   { path: "/data_tools", icon: RiDatabase2Line, label: "Data Tools" },
   { path: "/auditlogs", icon: RiShieldCheckLine, label: "Audit Logs" },
   { path: "/session_tools", icon: RiRocketLine, label: "Session" },

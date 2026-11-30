@@ -336,7 +336,7 @@ const IdCards = () => {
     try {
       const { data, error } = await supabase
         .from("spring_student")
-        .select("id, name, class, sex, passport")
+        .select("id, name, class, sex, admission_number, passport")
         .order("id")
         .range(p * PAGE_SIZE, p * PAGE_SIZE + PAGE_SIZE - 1);
       if (error) throw error;
@@ -475,7 +475,7 @@ const IdCards = () => {
       <div style={styles.body}>
         <PassportFrame url={passportUrl(s.passport)} frame={frameFor(s, "student")} />
         <AutoFitName text={s.name} />
-        <div style={{ fontSize: "2.4mm" }}>Gender: {s.sex || "—"}</div>
+        <div style={{ fontSize: "2.4mm" }}>Admission Number: {s.admission_number || "—"}</div>
         <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "1.5mm", width: "100%", justifyContent: "center" }}>
           {qrMap[String(s.id)] ? (
             <img src={qrMap[String(s.id)]} alt="QR" style={{ width: "24mm", height: "24mm" }} />
@@ -490,7 +490,7 @@ const IdCards = () => {
   const CardBack = ({ s, innerRef }) => (
     <div style={styles.card} ref={innerRef}>
       <div style={{ padding: "3mm", fontSize: "2.2mm", lineHeight: 1.5 }}>
-        <div style={{ fontWeight: "bold", fontSize: "2.6mm", marginBottom: "1.5mm" }}>{SCHOOL_NAME}</div>
+        <div style={{ fontWeight: "bold", fontSize: "3.4mm", marginBottom: "1.5mm", textAlign: "center", lineHeight: 1.2 }}>{SCHOOL_NAME}</div>
         {schoolSettings.contact.address && <div>{schoolSettings.contact.address}</div>}
         {schoolSettings.contact.phone && <div>Tel: {schoolSettings.contact.phone}</div>}
         {schoolSettings.contact.email && <div>Email: {schoolSettings.contact.email}</div>}
@@ -521,6 +521,7 @@ const IdCards = () => {
         <PassportFrame url={staffPicUrl(s.profile_pic)} frame={frameFor(s, "staff")} />
         <AutoFitName text={s.name} />
         <div style={{ fontSize: "2.2mm", textAlign: "center" }}>{s.designation || "Staff"}</div>
+        <div style={{ fontSize: "2.2mm", textAlign: "center" }}>Admission Number: {s.admission_number || "—"}</div>
         <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "1.5mm", width: "100%", justifyContent: "center" }}>
           {staffQrMap[String(s.id)] ? (
             <img src={staffQrMap[String(s.id)]} alt="QR" style={{ width: "24mm", height: "24mm" }} />
@@ -535,7 +536,7 @@ const IdCards = () => {
   const StaffBack = ({ s, innerRef }) => (
     <div style={styles.card} ref={innerRef}>
       <div style={{ padding: "3mm", fontSize: "2.2mm", lineHeight: 1.5 }}>
-        <div style={{ fontWeight: "bold", fontSize: "2.6mm", marginBottom: "1.5mm" }}>{SCHOOL_NAME}</div>
+        <div style={{ fontWeight: "bold", fontSize: "3.4mm", marginBottom: "1.5mm", textAlign: "center", lineHeight: 1.2 }}>{SCHOOL_NAME}</div>
         {schoolSettings.contact.address && <div>{schoolSettings.contact.address}</div>}
         {schoolSettings.contact.phone && <div>Tel: {schoolSettings.contact.phone}</div>}
         {schoolSettings.contact.email && <div>Email: {schoolSettings.contact.email}</div>}

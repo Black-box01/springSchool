@@ -29,6 +29,7 @@ import {
   RiCustomerService2Line,
   RiExternalLinkLine,
   RiIdCardLine,
+  RiKeyLine,
   RiLogoutBoxRLine,
   RiMenuFoldLine,
   RiMenuUnfoldLine,
@@ -390,7 +391,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
 
               {/* Administration – Attendance Records + Settings are visible to
                   every admin; the sensitive tools (Data Tools, Audit Logs, ID
-                  Cards, Session Tools, Roles & Access) are developer-only. */}
+                  Cards, Scratch Cards, Session Tools, Roles & Access) are developer-only. */}
               {canManageStaff && (
                 <>
                   <SectionTitle title="Administration" collapsed={collapsed} />
@@ -402,6 +403,7 @@ const SideNav = ({ collapsed, setCollapsed }) => {
                         <NavItem href="/data_tools" icon={RiDatabase2Line} label="Data Tools" active={isActive("/data_tools")} collapsed={collapsed} />
                         <NavItem href="/auditlogs" icon={RiShieldCheckLine} label="Audit Logs" active={isActive("/auditlogs")} collapsed={collapsed} />
                         <NavItem href="/idcards" icon={RiIdCardLine} label="ID Cards" active={isActive("/idcards")} collapsed={collapsed} />
+                        <NavItem href="/scratchcards" icon={RiKeyLine} label="Scratch Cards" active={isActive("/scratchcards")} collapsed={collapsed} />
                         <NavItem href="/session_tools" icon={RiRocketLine} label="Session Tools" active={isActive("/session_tools")} collapsed={collapsed} />
                         {isOwnerUser && (
                           <NavItem href="/roles_access" icon={RiShieldKeyholeLine} label="Roles & Access" active={isActive("/roles_access")} collapsed={collapsed} />
