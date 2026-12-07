@@ -71,12 +71,21 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 // Predefined subjects for each class category
 // schoolSubjects are imported from subjectUtils.js
 
-// Function to determine class level group - now using primary grading for all levels including early years
+// Function to determine class level group for grading system
+// Returns: "nursery", "primary", or "secondary"
 const getClassLevelGroup = (classKey) => {
   const lowerClassKey = String(classKey || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  // Check for nursery levels first
+  if (lowerClassKey.includes("creche") || lowerClassKey.includes("prenursery") || lowerClassKey.includes("nursery")) {
+    return "nursery";
+  }
   const m = lowerClassKey.match(/year(\d+)/);
-  if (m) return Number(m[1]) >= 7 ? "secondary" : "primary";
-  return "primary"; // early years + default
+  if (m) {
+    const yearNum = Number(m[1]);
+    // year1-year6 = primary, year7+ = secondary
+    return yearNum >= 7 ? "secondary" : "primary";
+  }
+  return "primary"; // default to primary for other early years
 };
 
 // Resolve the subject list for a class label (used to measure result completeness)
@@ -1093,27 +1102,64 @@ export default function Result() {
     return test + project + examination;
   }
   const determineGrade = (total, classLevelGroup) => {
-    // Use primary/secondary grading system for all levels
-    if (total >= 96) return "A+";
-    if (total >= 86) return "A";
-    if (total >= 80) return "B+";
-    if (total >= 70) return "B";
-    if (total >= 66) return "C+";
-    if (total >= 56) return "C";
-    if (total >= 46) return "D";
-    return "E";
+    // Use the appropriate grading system based on class level
+    if (classLevelGroup === "nursery") {
+      // Nursery grading: A = Distinction (90-100), B = Very Good (80-89), C = Good (60-79), D = Pass (50-59), E = Fail (0-49)
+      if (total >= 90) return "A";
+      if (total >= 80) return "B";
+      if (total >= 60) return "C";
+      if (total >= 50) return "D";
+      return "E";
+    } else if (classLevelGroup === "secondary") {
+      // Secondary grading system (existing)
+      if (total >= 96) return "A+";
+      if (total >= 86) return "A";
+      if (total >= 80) return "B+";
+      if (total >= 70) return "B";
+      if (total >= 66) return "C+";
+      if (total >= 56) return "C";
+      if (total >= 46) return "D";
+      return "E";
+    } else {
+      // Primary grading: A = 80-100 EXCELLENT, B+ = 70-79 V GOOD, B = 60-69 GOOD, C = 50-59 FAIR, D = 40-49 WEAK, E = 0-39 FAILED
+      if (total >= 80) return "A";
+      if (total >= 70) return "B+";
+      if (total >= 60) return "B";
+      if (total >= 50) return "C";
+      if (total >= 40) return "D";
+      return "E";
+    }
   }
 
-  const calculateMidtermGrade = (score) => {
-    score = parseFloat(score || 0);
-    if (score >= 29) return "A+";
-    if (score >= 26) return "A";
-    if (score >= 24) return "B+";
-    if (score >= 21) return "B";
-    if (score >= 20) return "C+";
-    if (score >= 17) return "C";
-    if (score >= 14) return "D";
-    return "E";
+  const calculateMidtermGrade = (score, classLevelGroup) => {
+    // Default to primary grading if classLevelGroup not specified
+    const level = classLevelGroup || "primary";
+    if (level === "nursery") {
+      // Nursery midterm grading: A = 90-100, B = 80-89, C = 60-79, D = 50-59, E = 0-49
+      if (score >= 90) return "A";
+      if (score >= 80) return "B";
+      if (score >= 60) return "C";
+      if (score >= 50) return "D";
+      return "E";
+    } else if (level === "secondary") {
+      // Secondary midterm grading (existing scale)
+      if (score >= 29) return "A+";
+      if (score >= 26) return "A";
+      if (score >= 24) return "B+";
+      if (score >= 21) return "B";
+      if (score >= 20) return "C+";
+      if (score >= 17) return "C";
+      if (score >= 14) return "D";
+      return "E";
+    } else {
+      // Primary midterm grading: A = 80-100, B+ = 70-79, B = 60-69, C = 50-59, D = 40-49, E = 0-39
+      if (score >= 80) return "A";
+      if (score >= 70) return "B+";
+      if (score >= 60) return "B";
+      if (score >= 50) return "C";
+      if (score >= 40) return "D";
+      return "E";
+    }
   };
 
   // Aggregates used when VIEWING midterm results: the sum of the per-subject
@@ -1172,12 +1218,28 @@ export default function Result() {
   }
 
   const gradeRemarks = {
+    // Nursery grading remarks
+    "A": "Distinction",
+    "B": "Very Good", 
+    "C": "Good",
+    "D": "Pass",
+    "E": "Fail",
+    
+    // Primary grading remarks
+    "A": "Excellent",
+    "B+": "Very Good",
+    "B": "Good",
+    "C": "Fair",
+    "D": "Weak",
+    "E": "Failed",
+    
+    // Secondary grading remarks
     "A+": "Excellent",
     "A": "Very Good",
-    "B+": "Good",
-    "B": "Satisfactory",
+    "B+": "Very Good",
+    "B": "Good",
     "C+": "Fair",
-    "C": "Average",
+    "C": "Fair",
     "D": "Below Average",
     "E": "Poor"
   }
@@ -2421,27 +2483,64 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
     return test + project + examination;
   };
   const determineGrade = (total, classLevelGroup) => {
-    // Use primary/secondary grading system for all levels
-    if (total >= 96) return "A+";
-    if (total >= 86) return "A";
-    if (total >= 80) return "B+";
-    if (total >= 70) return "B";
-    if (total >= 66) return "C+";
-    if (total >= 56) return "C";
-    if (total >= 46) return "D";
-    return "E";
+    // Use the appropriate grading system based on class level
+    if (classLevelGroup === "nursery") {
+      // Nursery grading: A = Distinction (90-100), B = Very Good (80-89), C = Good (60-79), D = Pass (50-59), E = Fail (0-49)
+      if (total >= 90) return "A";
+      if (total >= 80) return "B";
+      if (total >= 60) return "C";
+      if (total >= 50) return "D";
+      return "E";
+    } else if (classLevelGroup === "secondary") {
+      // Secondary grading system (existing)
+      if (total >= 96) return "A+";
+      if (total >= 86) return "A";
+      if (total >= 80) return "B+";
+      if (total >= 70) return "B";
+      if (total >= 66) return "C+";
+      if (total >= 56) return "C";
+      if (total >= 46) return "D";
+      return "E";
+    } else {
+      // Primary grading: A = 80-100 EXCELLENT, B+ = 70-79 V GOOD, B = 60-69 GOOD, C = 50-59 FAIR, D = 40-49 WEAK, E = 0-39 FAILED
+      if (total >= 80) return "A";
+      if (total >= 70) return "B+";
+      if (total >= 60) return "B";
+      if (total >= 50) return "C";
+      if (total >= 40) return "D";
+      return "E";
+    }
   };
 
-  const calculateMidtermGrade = (score) => {
-    score = parseFloat(score || 0);
-    if (score >= 29) return "A+";
-    if (score >= 26) return "A";
-    if (score >= 24) return "B+";
-    if (score >= 21) return "B";
-    if (score >= 20) return "C+";
-    if (score >= 17) return "C";
-    if (score >= 14) return "D";
-    return "E";
+  const calculateMidtermGrade = (score, classLevelGroup) => {
+    // Default to primary grading if classLevelGroup not specified
+    const level = classLevelGroup || "primary";
+    if (level === "nursery") {
+      // Nursery midterm grading: A = 90-100, B = 80-89, C = 60-79, D = 50-59, E = 0-49
+      if (score >= 90) return "A";
+      if (score >= 80) return "B";
+      if (score >= 60) return "C";
+      if (score >= 50) return "D";
+      return "E";
+    } else if (level === "secondary") {
+      // Secondary midterm grading (existing scale)
+      if (score >= 29) return "A+";
+      if (score >= 26) return "A";
+      if (score >= 24) return "B+";
+      if (score >= 21) return "B";
+      if (score >= 20) return "C+";
+      if (score >= 17) return "C";
+      if (score >= 14) return "D";
+      return "E";
+    } else {
+      // Primary midterm grading: A = 80-100, B+ = 70-79, B = 60-69, C = 50-59, D = 40-49, E = 0-39
+      if (score >= 80) return "A";
+      if (score >= 70) return "B+";
+      if (score >= 60) return "B";
+      if (score >= 50) return "C";
+      if (score >= 40) return "D";
+      return "E";
+    }
   };
 
   // Filter subjects that have valid scores
