@@ -10,7 +10,6 @@ import { sendEmailNotification } from '../api/emailNotificationService';
 import { resolveResultRecipients } from '../utils/resultRecipients';
 import '../styles/QuizComponent.css';
 import { evaluateCompletion } from '../utils/nlpScorer';
-import { schoolSubjects } from '../utils/subjectUtils';
 import { paperMaxScore } from '../utils/cbtScoring';
 import { buildJob, enqueueJob, flushQueue, subscribeToQueue } from '../utils/cbtSubmitQueue';
 

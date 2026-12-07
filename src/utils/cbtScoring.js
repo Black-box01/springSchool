@@ -4,6 +4,8 @@
 // exactly one of those sections, so its recorded marks can never exceed the
 // section maximum, no matter how many questions the paper contains.
 
+import { getClassLevelGroup } from './subjectUtils.js';
+
 // Maximum marks each result column can hold
 export const SECTION_MAX = { exam: 60, midterm: 30, test: 30, project: 10 };
 
@@ -25,18 +27,38 @@ export const sectionMaxFor = (norm) =>
   norm === "exam" ? SECTION_MAX.exam : SECTION_MAX.midterm;
 
 // Grade bands expressed as a percentage of the section maximum, so a 54/60 and a
-// 27/30 both read as an A rather than being judged against the wrong scale.
-export function gradeFor(score, sectionMax) {
+// 27/30 both read as a percentage rather than being judged against the wrong
+// scale. The percentage is then graded with the class's own bands.
+export function gradeFor(score, sectionMax, classNameOrLevel) {
   const max = Number(sectionMax) || 0;
   const pct = max > 0 ? ((Number(score) || 0) / max) * 100 : 0;
-  if (pct >= 96) return "A+";
-  if (pct >= 86) return "A";
-  if (pct >= 80) return "B+";
-  if (pct >= 70) return "B";
-  if (pct >= 66) return "C+";
-  if (pct >= 56) return "C";
-  if (pct >= 46) return "D";
-  return "E";
+  const level = getClassLevelGroup(classNameOrLevel);
+
+  if (level === 'nursery') {
+    if (pct >= 90) return 'A';
+    if (pct >= 80) return 'B';
+    if (pct >= 60) return 'C';
+    if (pct >= 50) return 'D';
+    return 'E';
+  }
+
+  if (level === 'secondary') {
+    if (pct >= 96) return 'A+';
+    if (pct >= 86) return 'A';
+    if (pct >= 80) return 'B+';
+    if (pct >= 70) return 'B';
+    if (pct >= 66) return 'C+';
+    if (pct >= 56) return 'C';
+    if (pct >= 46) return 'D';
+    return 'E';
+  }
+
+  if (pct >= 80) return 'A';
+  if (pct >= 70) return 'B+';
+  if (pct >= 60) return 'B';
+  if (pct >= 50) return 'C';
+  if (pct >= 40) return 'D';
+  return 'E';
 }
 
 // Drop answers that cannot be graded: question index out of range, option index

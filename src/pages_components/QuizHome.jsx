@@ -6,6 +6,7 @@ import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { Modal, Button, Form } from 'react-bootstrap';
 import { supabase } from "../supabaseClient.js";
+import { CLASS_OPTIONS } from '../utils/classOptions';
 // Using logo from public directory
 const logo = '/logo.jpg';
 import { FiCheckCircle } from "react-icons/fi";
@@ -188,12 +189,7 @@ const QuizHome = () => {
     router.push(`/exam?${queryParams}`);
   };
 
-  const classOptions = [
-    ...Array.from({ length: 1 }, (_, i) => `Creche`),
-    ...Array.from({ length: 2 }, (_, i) => `PreNursery${i + 1}`),
-    ...Array.from({ length: 2 }, (_, i) => `Nursery ${i + 1}`),
-    ...Array.from({ length: 12 }, (_, i) => `Year ${i + 1}`),
-  ];
+  const classOptions = CLASS_OPTIONS;
 
   const sexOptions = ['Male', 'Female'];
 

@@ -7,7 +7,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { supabase } from "../supabaseClient.js";
 import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 import { logAction } from "../api/auditLog.js";
-import { schoolSubjects } from "../utils/subjectUtils.js";
+import { schoolSubjects, subjectsForClass } from "../utils/subjectUtils.js";
 import {
   emptyPlan, listPlans, savePlan, deletePlan, setReview, REVIEW_STATUSES,
 } from "../utils/lessonPlanApi.js";
@@ -268,7 +268,7 @@ export default function AdminLessonPlans() {
             <Field md={3} label="Subject *">
               <select className="ap-input" value={form.subject} onChange={(e) => set("subject", e.target.value)}>
                 <option value="">Select…</option>
-                {ALL_SUBJECTS.map((s) => <option key={s} value={s}>{s}</option>)}
+                {(form.class ? subjectsForClass(form.class) : ALL_SUBJECTS).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </Field>
             <Field md={3} label="Academic Session"><input className="ap-input" value={form.academic_session || ""} placeholder={session || ""} onChange={(e) => set("academic_session", e.target.value)} /></Field>

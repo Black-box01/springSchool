@@ -9,7 +9,7 @@ import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
 import { sendEmailNotification } from '../api/emailNotificationService';
 import { logAction } from '../api/auditLog';
-import { schoolSubjects } from '../utils/subjectUtils';
+import { schoolSubjects, subjectsForClass } from '../utils/subjectUtils';
 import { CLASS_OPTIONS, canonClass } from '../utils/classOptions';
 import { normalizePurpose, sectionMaxFor } from '../utils/cbtScoring';
 import {
@@ -1386,7 +1386,7 @@ const typeMeta = SESSION_TYPES[question.sessionType] || SESSION_TYPES.objective;
                 list="subjectOptions"
               />
               <datalist id="subjectOptions">
-                {allSubjects.map((subject, index) => (
+                {(newClass ? subjectsForClass(newClass) : allSubjects).map((subject, index) => (
                   <option key={index} value={subject} />
                 ))}
               </datalist>

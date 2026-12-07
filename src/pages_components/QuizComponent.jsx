@@ -11,7 +11,7 @@ import { resolveResultRecipients } from '../utils/resultRecipients';
 import '../styles/QuizComponent.css';
 import '../styles/DetailedResults.css';
 import { FaCheck, FaTrophy, FaEye, FaEyeSlash } from 'react-icons/fa';
-import { schoolSubjects } from '../utils/subjectUtils';
+import { normalizeSubjectName, subjectsForClass } from '../utils/subjectUtils';
 import {
   normalizePurpose,
   sectionMaxFor,
@@ -574,7 +574,7 @@ const QuizComponent = () => {
   const displayedScore = normPurpose ? scaledScore : correctCount;
   const displayedTotal = normPurpose ? paperMax : questions.length;
   const percentageScore = displayedTotal > 0 ? (displayedScore / displayedTotal) * 100 : 0;
-  const displayedGrade = gradeFor(displayedScore, displayedTotal);
+  const displayedGrade = gradeFor(displayedScore, displayedTotal, newClass);
 
   // Categorize questions for detailed review
   const getQuestionCategories = () => {
@@ -1030,8 +1030,9 @@ const QuizComponent = () => {
   // The subject label stored for this class, so a paper named "Maths" still
   // updates the "Mathematics" row instead of creating a duplicate subject.
   const canonicalSubjectName = (value, studentClassName) => {
-    const list = schoolSubjects[String(studentClassName || '').toLowerCase().replace(/\s+/g, '')] || [];
-    return list.find((s) => normalizeSubjectKey(s) === normalizeSubjectKey(value)) || value;
+    const list = subjectsForClass(studentClassName);
+    const normalized = normalizeSubjectName(value, studentClassName) || value;
+    return list.find((s) => normalizeSubjectKey(s) === normalizeSubjectKey(normalized)) || normalized;
   };
 
   // Refetch the paper so the marks are recounted from the questions on the
@@ -1124,7 +1125,8 @@ const QuizComponent = () => {
 
     const row = rows && rows.length ? rows[0] : null;
     const storedSubjects = row?.[termKey] || [];
-    const index = storedSubjects.findIndex((e) => normalizeSubjectKey(e.subjectName) === normalizeSubjectKey(job.subject));
+    const canonicalSubject = canonicalSubjectName(job.subject, job.studentClass);
+    const index = storedSubjects.findIndex((e) => normalizeSubjectKey(e.subjectName) === normalizeSubjectKey(canonicalSubject));
 
     // This exact attempt is already recorded — a retry, not new work
     if (row && index !== -1 && storedSubjects[index].cbtKey === job.submissionKey) {
@@ -1133,7 +1135,7 @@ const QuizComponent = () => {
     }
 
     const previous = index !== -1 ? storedSubjects[index] : {};
-    const entry = { ...previous, subjectName: previous.subjectName || canonicalSubjectName(job.subject, job.studentClass) };
+    const entry = { ...previous, subjectName: canonicalSubject };
     if (purposeNorm === 'midterm') entry.test = String(marks);
     else entry.examination = String(marks);
 
@@ -1143,7 +1145,7 @@ const QuizComponent = () => {
     const projectTotal = clampToSection('project', entry.project);
     const examTotal = clampToSection('exam', entry.examination);
     entry.total = testTotal + projectTotal + examTotal;
-    entry.grade = gradeFor(entry.total, 100);
+    entry.grade = gradeFor(entry.total, 100, job.studentClass || newClass);
     if (entry.remark === undefined || entry.remark === null) entry.remark = "";
     entry.cbtKey = job.submissionKey;
     entry.cbt = {
@@ -1171,9 +1173,9 @@ const QuizComponent = () => {
         return false;
       }
     } else {
-      const list = schoolSubjects[String(job.studentClass || '').toLowerCase().replace(/\s+/g, '')] || [];
+      const list = subjectsForClass(job.studentClass);
       const seeded = list.length
-        ? list.map((subj) => (normalizeSubjectKey(subj) === normalizeSubjectKey(job.subject)
+        ? list.map((subj) => (normalizeSubjectKey(subj) === normalizeSubjectKey(canonicalSubject)
           ? entry
           : { subjectName: subj, test: "", grade: "", total: 0, remark: "", project: "", examination: "" }))
         : [entry];
@@ -1305,7 +1307,7 @@ Incorrect Answers: ${wrong}
 Unattempted: ${unattempted}
 Score: ${scaled}/${max} (${percentage}%)
 Marks recorded: ${marks} in the ${sectionName} column (maximum ${sectionTop})
-Grade: ${gradeFor(marks, sectionTop)}
+Grade: ${gradeFor(marks, sectionTop, job.studentClass)}
 
 Detailed Breakdown:
 ${detailedScores}

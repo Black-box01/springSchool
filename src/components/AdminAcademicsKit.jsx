@@ -5,7 +5,7 @@ import { Modal, Button } from "react-bootstrap";
 import { supabase } from "../supabaseClient.js";
 import { CLASS_OPTIONS, canonClass } from "../utils/classOptions";
 import { logAction } from "../api/auditLog.js";
-import { schoolSubjects } from "../utils/subjectUtils.js";
+import { schoolSubjects, subjectsForClass } from "../utils/subjectUtils.js";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "../styles/AdminPages.css";
@@ -319,7 +319,11 @@ export function makeAdminAcademicsPage(config) {
                   ) : f.type === "select" ? (
                     <select className="ap-input" value={form[f.key] || ""} onChange={(e) => setField(f.key, e.target.value)}>
                       <option value="">Select…</option>
-                      {(f.key === "class" ? CLASSES : f.key === "subject" ? ALL_SUBJECTS : f.options || []).map((o) => (
+                      {(f.key === "class"
+                        ? CLASSES
+                        : f.key === "subject"
+                          ? (form.class ? subjectsForClass(form.class) : ALL_SUBJECTS)
+                          : f.options || []).map((o) => (
                         <option key={o} value={o}>{o}</option>
                       ))}
                     </select>

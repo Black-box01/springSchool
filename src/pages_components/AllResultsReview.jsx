@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import Modal from "react-bootstrap/Modal";
 import Spinner from "react-bootstrap/Spinner";
 import { canonicalizeClasses, canonClass } from "../utils/classOptions";
+import { getClassLevelGroup, normalizeSubjectName } from "../utils/subjectUtils";
 import { logAction } from "../api/auditLog";
 import {
   RiEyeLine,
@@ -81,34 +82,11 @@ const determineGrade = (total, classLevelGroup) => {
 };
 
 const calculateMidtermGrade = (score, classLevelGroup) => {
-  // Default to primary grading if classLevelGroup not specified
-  const level = classLevelGroup || "primary";
-  if (level === "nursery") {
-    // Nursery midterm grading: A = 90-100, B = 80-89, C = 60-79, D = 50-59, E = 0-49
-    if (score >= 90) return "A";
-    if (score >= 80) return "B";
-    if (score >= 60) return "C";
-    if (score >= 50) return "D";
-    return "E";
-  } else if (level === "secondary") {
-    // Secondary midterm grading (existing scale)
-    if (score >= 29) return "A+";
-    if (score >= 26) return "A";
-    if (score >= 24) return "B+";
-    if (score >= 21) return "B";
-    if (score >= 20) return "C+";
-    if (score >= 17) return "C";
-    if (score >= 14) return "D";
-    return "E";
-  } else {
-    // Primary midterm grading: A = 80-100, B+ = 70-79, B = 60-69, C = 50-59, D = 40-49, E = 0-39
-    if (score >= 80) return "A";
-    if (score >= 70) return "B+";
-    if (score >= 60) return "B";
-    if (score >= 50) return "C";
-    if (score >= 40) return "D";
-    return "E";
-  }
+  // Midterm scores are out of 30; grade them as a percentage so the same
+  // nursery/primary bands apply to midterms and full term results.
+  const value = Number(score) || 0;
+  const percentage = Math.max(0, Math.min(100, (value / 30) * 100));
+  return determineGrade(percentage, classLevelGroup);
 };
 
 // Mirrors resultEntryHasScore in Result.jsx: a stored entry only counts when
@@ -224,17 +202,18 @@ function ResultCard({
 }) {
   const rows = useMemo(() => {
     const subjects = entry[isMidterm ? "midterm" : "general"] || [];
+    const classLevel = getClassLevelGroup(entry.cls);
     const view = subjects.map((s) => {
       let score;
       let grade;
       if (isMidterm) {
         score = num(s.midtermScore !== "" && s.midtermScore != null ? s.midtermScore : s.test);
-        grade = s.midtermGrade || calculateMidtermGrade(score);
+        grade = calculateMidtermGrade(score, classLevel);
       } else {
         score = num(s.total) || num(s.test) + num(s.project) + num(s.examination);
-        grade = s.grade || determineGrade(score);
+        grade = determineGrade(score, classLevel);
       }
-      return { name: prettySubject(s.subjectName), score, grade };
+      return { name: prettySubject(normalizeSubjectName(s.subjectName, entry.cls)), score, grade };
     });
     const total = view.reduce((sum, subject) => sum + subject.score, 0);
     return { view, total };
@@ -242,7 +221,9 @@ function ResultCard({
 
   const average = rows.view.length > 0 ? Math.round(rows.total / rows.view.length) : 0;
   const overallGrade = rows.view.length > 0
-    ? (isMidterm ? calculateMidtermGrade(average) : determineGrade(average))
+    ? (isMidterm
+        ? calculateMidtermGrade(average, getClassLevelGroup(entry.cls))
+        : determineGrade(average, getClassLevelGroup(entry.cls)))
     : "N/A";
 
   return (

@@ -4,7 +4,7 @@ import { supabase } from "../supabaseClient.js";
 import { isDevAccount } from "../utils/authUtils";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { abbreviateSubject, getStandardRemarks, normalizeSubjectName, schoolSubjects } from '../utils/subjectUtils';
+import { abbreviateSubject, getGradeRemark, getStandardRemarks, normalizeSubjectName, subjectsForClass } from '../utils/subjectUtils';
 import { CLASS_OPTIONS } from '../utils/classOptions';
 import AllResultsReview from './AllResultsReview';
 import Button from "react-bootstrap/Button";
@@ -89,16 +89,7 @@ const getClassLevelGroup = (classKey) => {
 };
 
 // Resolve the subject list for a class label (used to measure result completeness)
-const getSubjectListForClass = (className) => {
-  const key = (className || "").toLowerCase().replace(/\s+/g, "");
-  if (key.includes("creche")) return schoolSubjects.creche || [];
-  if (key.includes("prenursery") || key.includes("pre-nursery") || key.includes("nursery")) {
-    return schoolSubjects.nursery || [];
-  }
-  const m = key.match(/year(\d+)/);
-  if (m) return schoolSubjects[`year${m[1]}`] || [];
-  return [];
-};
+const getSubjectListForClass = (className) => subjectsForClass(className);
 
 // A stored subject entry counts as "filled" when the teacher actually recorded a
 // value for it, including a legitimate 0. Untouched cells are saved as "" (see
@@ -630,20 +621,7 @@ export default function Result() {
 
         const studentClass = studentClassFromDb || studentClassFilter;
 
-        // Normalize class name for subject lookup (numeric year check so
-        // Year 10-12 don't collapse onto year1 via an includes("year1") test)
-        let classKey = studentClass.toLowerCase().replace(/\s+/g, '');
-        
-        if (classKey.includes("creche")) classKey = "creche";
-        else if (classKey.includes("prenursery") || classKey.includes("pre-nursery")) {
-          classKey = classKey.endsWith("2") ? "pre-nursery2" : "pre-nursery1";
-        } else if (classKey.includes("nursery")) classKey = "nursery";
-        else {
-          const m = classKey.match(/year(\d+)/);
-          if (m) classKey = `year${Number(m[1])}`;
-        }
-
-        const defaultSubjects = schoolSubjects[classKey] || [];
+        const defaultSubjects = subjectsForClass(studentClass);
 
         try {
           // Match the existing live row by studentId alone: it is the stable FK
@@ -689,7 +667,7 @@ export default function Result() {
             const normalizedSubjectsMap = new Map();
             
             rawTermSubjects.forEach(subject => {
-              const normalizedName = normalizeSubjectName(subject.subjectName);
+              const normalizedName = normalizeSubjectName(subject.subjectName, studentClass);
               const existing = normalizedSubjectsMap.get(normalizedName);
               
               const hasScore = (s) => (
@@ -731,14 +709,14 @@ export default function Result() {
                 // running it through the general 100-mark scale would turn a solid
                 // B+ midterm into an "E" remark, making pupils look like they fail.
                 const grade = purpose === "midterm"
-                  ? calculateMidtermGrade(subject.midtermScore || subject.test || 0)
+                  ? calculateMidtermGrade(subject.midtermScore || subject.test || 0, getClassLevelGroup(studentClass))
                   : determineGrade(
                       totalScore,
                       getClassLevelGroup(studentClassFilter.toLowerCase())
                     );
                 
                 // Get the predefined remarks for this grade
-                const autoRemark = grade && gradeRemarks[grade] ? gradeRemarks[grade] : "";
+                const autoRemark = grade ? getGradeRemark(grade, studentClass) : "";
                 
                 // Check if the stored remark matches any of the predefined remarks
                 const isCustomRemark = subject.remark && subject.remark !== autoRemark;
@@ -804,7 +782,7 @@ export default function Result() {
                 getClassLevelGroup(studentClassFilter.toLowerCase())
               );
               
-              const predefinedOverallRemark = overallGrade && gradeRemarks[overallGrade] ? gradeRemarks[overallGrade] : "";
+              const predefinedOverallRemark = getGradeRemark(overallGrade, studentClass);
               
               const isCustomOverallRemark = overallResult.overallRemark && overallResult.overallRemark !== predefinedOverallRemark;
               
@@ -841,7 +819,7 @@ export default function Result() {
             const normalizedSubjectsMap = new Map();
             
             rawTermSubjects.forEach(subject => {
-              const normalizedName = normalizeSubjectName(subject.subjectName);
+              const normalizedName = normalizeSubjectName(subject.subjectName, studentClass);
               const existing = normalizedSubjectsMap.get(normalizedName);
               
               const hasScore = (s) => (
@@ -883,14 +861,14 @@ export default function Result() {
                 // running it through the general 100-mark scale would turn a solid
                 // B+ midterm into an "E" remark, making pupils look like they fail.
                 const grade = purpose === "midterm"
-                  ? calculateMidtermGrade(subject.midtermScore || subject.test || 0)
+                  ? calculateMidtermGrade(subject.midtermScore || subject.test || 0, getClassLevelGroup(studentClass))
                   : determineGrade(
                       totalScore,
                       getClassLevelGroup(studentClassFilter.toLowerCase())
                     );
                 
                 // Get the predefined remarks for this grade
-                const autoRemark = grade && gradeRemarks[grade] ? gradeRemarks[grade] : "";
+                const autoRemark = grade ? getGradeRemark(grade, studentClass) : "";
                 
                 // Check if the stored remark matches any of the predefined remarks
                 const isCustomRemark = subject.remark && subject.remark !== autoRemark;
@@ -958,7 +936,7 @@ export default function Result() {
                 getClassLevelGroup(studentClassFilter.toLowerCase())
               );
               
-              const predefinedOverallRemark = overallGrade && gradeRemarks[overallGrade] ? gradeRemarks[overallGrade] : "";
+              const predefinedOverallRemark = getGradeRemark(overallGrade, studentClass);
               
               const isCustomOverallRemark = overallResult.overallRemark && overallResult.overallRemark !== predefinedOverallRemark;
               
@@ -1004,23 +982,11 @@ export default function Result() {
   // Update subjects and initialize score structure when student class is selected
   const handleClassChange = (newClass) => {
     setStudentClassFilter(newClass);
-    let classKey = newClass.toLowerCase().replace(/\s+/g, '');
 
-    // Map a class label to its schoolSubjects key; numeric check so Year 10-12
-    // resolve correctly (an includes("year1") test would match year10 first)
-    if (classKey.includes("creche")) classKey = "creche";
-    else if (classKey.includes("prenursery") || classKey.includes("pre-nursery")) {
-      classKey = classKey.endsWith("2") ? "pre-nursery2" : "pre-nursery1";
-    } else if (classKey.includes("nursery")) classKey = "nursery";
-    else {
-      const m = classKey.match(/year(\d+)/);
-      if (m) classKey = `year${Number(m[1])}`;
-    }
-
-    const newSubjects = schoolSubjects[classKey] || [];
+    const newSubjects = subjectsForClass(newClass);
     setSubjects(newSubjects);
 
-    const classLevelGroup = getClassLevelGroup(classKey);
+    const classLevelGroup = getClassLevelGroup(newClass);
     
     const newScores = newSubjects.reduce((acc, subject) => {
       // Use same structure for all class levels
@@ -1132,34 +1098,11 @@ export default function Result() {
   }
 
   const calculateMidtermGrade = (score, classLevelGroup) => {
-    // Default to primary grading if classLevelGroup not specified
-    const level = classLevelGroup || "primary";
-    if (level === "nursery") {
-      // Nursery midterm grading: A = 90-100, B = 80-89, C = 60-79, D = 50-59, E = 0-49
-      if (score >= 90) return "A";
-      if (score >= 80) return "B";
-      if (score >= 60) return "C";
-      if (score >= 50) return "D";
-      return "E";
-    } else if (level === "secondary") {
-      // Secondary midterm grading (existing scale)
-      if (score >= 29) return "A+";
-      if (score >= 26) return "A";
-      if (score >= 24) return "B+";
-      if (score >= 21) return "B";
-      if (score >= 20) return "C+";
-      if (score >= 17) return "C";
-      if (score >= 14) return "D";
-      return "E";
-    } else {
-      // Primary midterm grading: A = 80-100, B+ = 70-79, B = 60-69, C = 50-59, D = 40-49, E = 0-39
-      if (score >= 80) return "A";
-      if (score >= 70) return "B+";
-      if (score >= 60) return "B";
-      if (score >= 50) return "C";
-      if (score >= 40) return "D";
-      return "E";
-    }
+    // Midterm scores are out of 30; grade them as a percentage so the same
+    // nursery/primary bands apply to midterms and full term results.
+    const value = parseFloat(score) || 0;
+    const percentage = Math.max(0, Math.min(100, (value / 30) * 100));
+    return determineGrade(percentage, classLevelGroup || getClassLevelGroup(studentClassFilter));
   };
 
   // Aggregates used when VIEWING midterm results: the sum of the per-subject
@@ -1177,7 +1120,7 @@ export default function Result() {
 
   const midtermOverallGrade = () => {
     const average = subjects.length > 0 ? midtermOverallTotal() / subjects.length : 0;
-    return calculateMidtermGrade(Math.round(average));
+    return calculateMidtermGrade(Math.round(average), getClassLevelGroup(studentClassFilter));
   };
 
   const calculateOverallTotal = (studentClass) => {
@@ -1194,54 +1137,19 @@ export default function Result() {
     const average = subjects.length > 0 ? overallTotal / subjects.length : 0;
     
     if (purpose === 'midterm') {
-      return calculateMidtermGrade(Math.round(average));
+      return calculateMidtermGrade(Math.round(average), classLevelGroup);
     }
 
     return determineGrade(average, classLevelGroup);
   }
   const overallRemark = (studentClass) => {
     const grade = calculateOverallGrade(studentClass);
-    // Check if grade exists in gradeRemarks before accessing
-    if (grade && gradeRemarks[grade]) {
-      return gradeRemarks[grade];
-    }
-    return "";
+    return getGradeRemark(grade, studentClass);
   }
   
   const overallPrincipalRemark = (studentClass) => {
     const grade = calculateOverallGrade(studentClass);
-    // Check if grade exists in gradeRemarks before accessing
-    if (grade && gradeRemarks[grade]) {
-      return gradeRemarks[grade];
-    }
-    return "";
-  }
-
-  const gradeRemarks = {
-    // Nursery grading remarks
-    "A": "Distinction",
-    "B": "Very Good", 
-    "C": "Good",
-    "D": "Pass",
-    "E": "Fail",
-    
-    // Primary grading remarks
-    "A": "Excellent",
-    "B+": "Very Good",
-    "B": "Good",
-    "C": "Fair",
-    "D": "Weak",
-    "E": "Failed",
-    
-    // Secondary grading remarks
-    "A+": "Excellent",
-    "A": "Very Good",
-    "B+": "Very Good",
-    "B": "Good",
-    "C+": "Fair",
-    "C": "Fair",
-    "D": "Below Average",
-    "E": "Poor"
+    return getGradeRemark(grade, studentClass);
   }
 
   const fetchStudentToken = async (studentName, studentClass) => {
@@ -1367,14 +1275,14 @@ export default function Result() {
         remarkToSave = subjectScores.customRemark ?? "";
       } else {
         const autoGrade = purpose === "midterm"
-          ? calculateMidtermGrade(subjectScores.midtermScore)
+          ? calculateMidtermGrade(subjectScores.midtermScore, classLevelGroup)
           : determineGrade(calculateTotal(subjectScores, classLevelGroup), classLevelGroup);
-        remarkToSave = gradeRemarks[autoGrade] ?? "";
+        remarkToSave = getGradeRemark(autoGrade, studentClass);
       }
 
       if (purpose === "midterm") {
           const midtermScore = subjectScores.midtermScore ?? "";
-          const midtermGrade = calculateMidtermGrade(midtermScore);
+          const midtermGrade = calculateMidtermGrade(midtermScore, classLevelGroup);
           return {
             subjectName: subject,
             test: midtermScore, // Map midterm score to test field for compatibility
@@ -1399,7 +1307,7 @@ export default function Result() {
             grade: determineGrade(total, classLevelGroup),
             remark: remarkToSave,
             midtermScore: subjectScores.midtermScore ?? "", // Keep existing if needed
-            midtermGrade: calculateMidtermGrade(subjectScores.midtermScore) // Keep existing if needed
+            midtermGrade: calculateMidtermGrade(subjectScores.midtermScore, classLevelGroup) // Keep existing if needed
           }; 
       }
     });
@@ -2006,7 +1914,7 @@ Number of Subjects: ${termSubjects.length}`;
                         }
                       />
                     </td>
-                    <td><span className="res-grade-chip">{calculateMidtermGrade(scores[subject]?.midtermScore)}</span></td>
+                    <td><span className="res-grade-chip">{calculateMidtermGrade(scores[subject]?.midtermScore, getClassLevelGroup(studentClassFilter))}</span></td>
                     <td>
                       <div className="d-flex flex-column gap-2">
                         <div className="d-flex gap-3">
@@ -2040,7 +1948,7 @@ Number of Subjects: ${termSubjects.length}`;
                         
                         {!scores[subject]?.useCustomRemark && (
                           <p className="res-auto-remark" style={{ margin: 0 }}>
-                            {gradeRemarks[calculateMidtermGrade(scores[subject]?.midtermScore)] || "\u2014"}
+                            {getGradeRemark(calculateMidtermGrade(scores[subject]?.midtermScore, getClassLevelGroup(studentClassFilter)), studentClassFilter) || "\u2014"}
                           </p>
                         )}
                         
@@ -2134,7 +2042,7 @@ Number of Subjects: ${termSubjects.length}`;
                         {/* Show auto-generated remarks dropdown when auto is selected */}
                         {!scores[subject]?.useCustomRemark && (
                           <p className="res-auto-remark" style={{ margin: 0 }}>
-                            {gradeRemarks[determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase()))] || "\u2014"}
+                            {getGradeRemark(determineGrade(calculateTotal(scores[subject], getClassLevelGroup(studentClassFilter.toLowerCase())), getClassLevelGroup(studentClassFilter.toLowerCase())), studentClassFilter) || "\u2014"}
                           </p>
                         )}
                         
@@ -2203,7 +2111,7 @@ Number of Subjects: ${termSubjects.length}`;
     
     {/* Show auto-generated overall remark when auto is selected */}
     {!scores?.useCustomOverallRemark && (
-      <p className="res-auto-remark">Auto Teacher&apos;s Remark: {purpose === "midterm" ? (gradeRemarks[midtermOverallGrade()] || "") : (scores?.overallRemarkFromDb || overallRemark(studentClassFilter))}</p>
+      <p className="res-auto-remark">Auto Teacher&apos;s Remark: {purpose === "midterm" ? (getGradeRemark(midtermOverallGrade(), studentClassFilter) || "") : (scores?.overallRemarkFromDb || overallRemark(studentClassFilter))}</p>
     )}
     
     {/* Show custom overall remark input when custom is selected */}
@@ -2460,16 +2368,14 @@ Number of Subjects: ${termSubjects.length}`;
 }
 
 const PreviewResultComponent = ({ studentName, studentClass, term, subjects, scores, overallPrincipalRemark, useCustomPrincipalRemark, customPrincipalRemark, purpose }) => {
-  // Function to determine class level group - now using primary grading for all levels including early years
+  // Function to determine class level group - nursery, primary or secondary
   const getClassLevelGroup = (classKey) => {
-    if (classKey.includes("pre-nursery") || classKey.includes("nursery") || classKey.includes("creche")) {
-      return "primary"; // Use primary grading for early years
-    } else if (classKey.includes("year1") || classKey.includes("year2") || classKey.includes("year3") || 
-               classKey.includes("year4") || classKey.includes("year5") || classKey.includes("year6")) {
-      return "primary";
-    } else if (classKey.includes("year7") || classKey.includes("year8") || classKey.includes("year9")) {
-      return "secondary";
+    const key = String(classKey || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (key.includes("creche") || key.includes("prenursery") || key.includes("nursery")) {
+      return "nursery";
     }
+    const m = key.match(/year(\d+)/);
+    if (m) return Number(m[1]) >= 7 ? "secondary" : "primary";
     return "primary"; // default
   };
   
@@ -2513,34 +2419,11 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
   };
 
   const calculateMidtermGrade = (score, classLevelGroup) => {
-    // Default to primary grading if classLevelGroup not specified
-    const level = classLevelGroup || "primary";
-    if (level === "nursery") {
-      // Nursery midterm grading: A = 90-100, B = 80-89, C = 60-79, D = 50-59, E = 0-49
-      if (score >= 90) return "A";
-      if (score >= 80) return "B";
-      if (score >= 60) return "C";
-      if (score >= 50) return "D";
-      return "E";
-    } else if (level === "secondary") {
-      // Secondary midterm grading (existing scale)
-      if (score >= 29) return "A+";
-      if (score >= 26) return "A";
-      if (score >= 24) return "B+";
-      if (score >= 21) return "B";
-      if (score >= 20) return "C+";
-      if (score >= 17) return "C";
-      if (score >= 14) return "D";
-      return "E";
-    } else {
-      // Primary midterm grading: A = 80-100, B+ = 70-79, B = 60-69, C = 50-59, D = 40-49, E = 0-39
-      if (score >= 80) return "A";
-      if (score >= 70) return "B+";
-      if (score >= 60) return "B";
-      if (score >= 50) return "C";
-      if (score >= 40) return "D";
-      return "E";
-    }
+    // Midterm scores are out of 30; grade them as a percentage so the same
+    // nursery/primary bands apply to midterms and full term results.
+    const value = parseFloat(score) || 0;
+    const percentage = Math.max(0, Math.min(100, (value / 30) * 100));
+    return determineGrade(percentage, classLevelGroup || getClassLevelGroup(studentClass));
   };
 
   // Filter subjects that have valid scores
@@ -2578,7 +2461,7 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
     }, 0);
   const midtermOverallGrade = () => {
     const average = validSubjects.length > 0 ? midtermOverallTotal() / validSubjects.length : 0;
-    return calculateMidtermGrade(Math.round(average));
+    return calculateMidtermGrade(Math.round(average), classLevelGroup);
   };
   return (
     <div className="res-pv">
@@ -2623,7 +2506,7 @@ const PreviewResultComponent = ({ studentName, studentClass, term, subjects, sco
                 {purpose === "midterm" ? (
                   <>
                     <td>{subjScore.midtermScore || "0"}</td>
-                    <td>{calculateMidtermGrade(subjScore.midtermScore)}</td>
+                    <td>{calculateMidtermGrade(subjScore.midtermScore, classLevelGroup)}</td>
                     <td>{subjScore.remark || ""}</td>
                   </>
                 ) : (

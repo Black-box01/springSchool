@@ -9,7 +9,7 @@ import approved from '../assets/approved.png';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/router';
-import { normalizeSubjectName } from '../utils/subjectUtils';
+import { calculateMidtermGrade, determineGrade, getClassLevelGroup, normalizeSubjectName } from '../utils/subjectUtils';
 
 interface Settings {
   id: number;
@@ -52,6 +52,8 @@ interface SubjectResult {
   test?: string;
   project?: string;
   examination?: string;
+  midtermScore?: string | number;
+  midtermGrade?: string;
   note?: string;
   homework?: string;
   ca1?: string;
@@ -251,7 +253,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     ? (() => {
         const subjectMap = new Map<string, SubjectResult>();
         termResult.forEach((result) => {
-          const canonicalName = normalizeSubjectName(result.subjectName) || result.subjectName;
+          const canonicalName = normalizeSubjectName(result.subjectName, studentData?.studentClass) || result.subjectName;
           if (!subjectMap.has(canonicalName)) {
             subjectMap.set(canonicalName, { ...result, subjectName: canonicalName });
           }
@@ -263,12 +265,31 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   const midtermTotal = isMidterm
     && normalizedTermResult.length > 0
     ? normalizedTermResult.reduce((sum, result) => {
-        return sum + Number(result.test || 0);
+        return sum + Number(result.midtermScore ?? result.test ?? 0);
       }, 0)
     : 0;
 
+  const classLevel = getClassLevelGroup(studentData?.studentClass || "");
+  const subjectTotal = (result: SubjectResult) => {
+    if (isMidterm) return Number(result.midtermScore ?? result.test ?? 0);
+    const stored = Number(result.total);
+    if (Number.isFinite(stored) && stored > 0) return stored;
+    return Number(result.test || result.note || result.ca1 || 0)
+      + Number(result.project || result.homework || 0)
+      + Number(result.examination || result.exam || 0);
+  };
+  const overallTotal = isMidterm
+    ? midtermTotal
+    : (Number(overallScore?.overallTotal) || normalizedTermResult.reduce((sum, result) => sum + subjectTotal(result), 0));
+  const overallAverage = normalizedTermResult.length > 0 ? overallTotal / normalizedTermResult.length : 0;
+  const overallGrade = normalizedTermResult.length === 0
+    ? (overallScore?.overallGrade || "-")
+    : isMidterm
+      ? calculateMidtermGrade(overallAverage, studentData?.studentClass || "")
+      : determineGrade(overallAverage, classLevel);
+
   const formatSubjectName = (name: string) => {
-    const canonical = normalizeSubjectName(name) || name;
+    const canonical = normalizeSubjectName(name, studentData?.studentClass) || name;
     if (canonical === 'Information & Communication Technology') {
       return 'ICT';
     }
@@ -452,91 +473,41 @@ const uploadResult = studentData?.uploadResult;
   // Use saved debit amount if available and > 0, otherwise use calculated payment debit
   const debitAmount = (savedDebitAmount && Number(savedDebitAmount) > 0) ? Number(savedDebitAmount) : (paymentDebitAmount > 0 ? paymentDebitAmount : null);
 
-  // Function to determine class level group - now using primary/secondary grading for all levels
-  const getClassLevelGroup = (classKey: string) => {
-    return "primary"; // Always return "primary" to use the same grading system for all levels
-  };
-
   const classLevelGroup = getClassLevelGroup(studentData?.studentClass || "");
 
-  // Updated getColorForGrade function to use the primary/secondary grading system for all levels
+  // Colour a grade using the bands of the pupil's own level.
   const getColorForGrade = (grade: string) => {
-    // For primary and secondary: A+, A, B+, B, C+, C, D, E (used for all levels now)
+    if (classLevelGroup === "nursery") {
+      if (grade === "A" || grade === "B") return "good-grade";
+      if (grade === "C" || grade === "D") return "average-grade";
+      return "low-grade";
+    }
     if (grade === "A+" || grade === "A") return "good-grade";
     if (grade === "B+" || grade === "B" || grade === "C+") return "average-grade";
     if (grade === "C" || grade === "D" || grade === "E") return "low-grade";
     return ""; // default
   };
 
-  const getMidtermGrade = (score: number) => {
-    if (score >= 29) return "A+";
-    if (score >= 26) return "A";
-    if (score >= 24) return "B+";
-    if (score >= 21) return "B";
-    if (score >= 20) return "C+";
-    if (score >= 17) return "C";
-    if (score >= 14) return "D";
-    return "E";
-  };
+  const getMidtermGrade = (score: number) =>
+    calculateMidtermGrade(score, studentData?.studentClass || "");
 
-
-  // Updated Score Range and Grade Meaning table to always use the primary/secondary grading system
+  // Score Range and Grade Meaning table, using the pupil's level.
   const renderGradingTable = () => {
-    if (isMidterm) {
-      return (
-        <table className="table table-bordered table-sm redesigned-table">
-          <thead className="table-light">
-            <tr>
-              <th>Score Range</th>
-              <th>Grade</th>
-              <th>Description</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>29-30</td>
-              <td>A+</td>
-              <td>Excellent</td>
-            </tr>
-            <tr>
-              <td>26-28</td>
-              <td>A</td>
-              <td>Very Good</td>
-            </tr>
-            <tr>
-              <td>24-25</td>
-              <td>B+</td>
-              <td>Good</td>
-            </tr>
-            <tr>
-              <td>21-23</td>
-              <td>B</td>
-              <td>Satisfactory</td>
-            </tr>
-            <tr>
-              <td>20</td>
-              <td>C+</td>
-              <td>Fair</td>
-            </tr>
-            <tr>
-              <td>17-19</td>
-              <td>C</td>
-              <td>Average</td>
-            </tr>
-            <tr>
-              <td>14-16</td>
-              <td>D</td>
-              <td>Below Average</td>
-            </tr>
-            <tr>
-              <td>0-13</td>
-              <td>E</td>
-              <td>Poor</td>
-            </tr>
-          </tbody>
-        </table>
-      );
-    }
+    const nursery = classLevelGroup === "nursery";
+    const secondary = classLevelGroup === "secondary";
+
+    const bands: Array<[string, string, string]> = nursery
+      ? (isMidterm
+          ? [["27-30", "A", "Distinction"], ["24-26", "B", "Very Good"], ["18-23", "C", "Good"], ["15-17", "D", "Pass"], ["0-14", "E", "Fail"]]
+          : [["90-100", "A", "Distinction"], ["80-89", "B", "Very Good"], ["60-79", "C", "Good"], ["50-59", "D", "Pass"], ["0-49", "E", "Fail"]])
+      : secondary
+        ? (isMidterm
+            ? [["29-30", "A+", "Excellent"], ["26-28", "A", "Very Good"], ["24-25", "B+", "Good"], ["21-23", "B", "Satisfactory"], ["20", "C+", "Fair"], ["17-19", "C", "Average"], ["14-16", "D", "Below Average"], ["0-13", "E", "Poor"]]
+            : [["96-100", "A+", "Excellent"], ["86-95", "A", "Very Good"], ["80-85", "B+", "Good"], ["70-79", "B", "Satisfactory"], ["66-69", "C+", "Fair"], ["56-65", "C", "Average"], ["46-55", "D", "Below Average"], ["0-45", "E", "Poor"]])
+        : (isMidterm
+            ? [["24-30", "A", "Excellent"], ["21-23", "B+", "Very Good"], ["18-20", "B", "Good"], ["15-17", "C", "Fair"], ["12-14", "D", "Weak"], ["0-11", "E", "Failed"]]
+            : [["80-100", "A", "Excellent"], ["70-79", "B+", "Very Good"], ["60-69", "B", "Good"], ["50-59", "C", "Fair"], ["40-49", "D", "Weak"], ["0-39", "E", "Failed"]]);
+
     return (
       <table className="table table-bordered table-sm redesigned-table">
         <thead className="table-light">
@@ -547,46 +518,13 @@ const uploadResult = studentData?.uploadResult;
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td>96-100</td>
-            <td>A+</td>
-            <td>Excellent</td>
-          </tr>
-          <tr>
-            <td>86-95</td>
-            <td>A</td>
-            <td>Very Good</td>
-          </tr>
-          <tr>
-            <td>80-85</td>
-            <td>B+</td>
-            <td>Good</td>
-          </tr>
-          <tr>
-            <td>70-79</td>
-            <td>B</td>
-            <td>Satisfactory</td>
-          </tr>
-          <tr>
-            <td>66-69</td>
-            <td>C+</td>
-            <td>Fair</td>
-          </tr>
-          <tr>
-            <td>56-65</td>
-            <td>C</td>
-            <td>Average</td>
-          </tr>
-          <tr>
-            <td>46-55</td>
-            <td>D</td>
-            <td>Below Average</td>
-          </tr>
-          <tr>
-            <td>0-45</td>
-            <td>E</td>
-            <td>Poor</td>
-          </tr>
+          {bands.map(([range, grade, description]) => (
+            <tr key={grade}>
+              <td>{range}</td>
+              <td>{grade}</td>
+              <td>{description}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     );
@@ -851,7 +789,7 @@ const uploadResult = studentData?.uploadResult;
                 <td style={{ color: 'green', fontWeight: 700 }}>
                   <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallScore?.overallTotal},
                   <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{normalizedTermResult && normalizedTermResult.length > 0 ? ((isMidterm ? midtermTotal : overallScore?.overallTotal) / normalizedTermResult.length).toFixed(2) : '0.00'},
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{isMidterm ? getMidtermGrade(midtermTotal / (normalizedTermResult.length || 1)) : overallScore?.overallGrade}
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{overallGrade}
                 </td>
               </tr>
             </tbody>
@@ -912,11 +850,11 @@ const uploadResult = studentData?.uploadResult;
                     <td>{formatSubjectName(result.subjectName)}</td>
                     {isMidterm ? (
                       <>
-                        <td className={getColorForScore(Number(result.test || 0))}>
-                          {result.test || "-"}
+                        <td className={getColorForScore(Number(result.midtermScore ?? result.test ?? 0))}>
+                          {result.midtermScore ?? result.test ?? "-"}
                         </td>
-                        <td className={getColorForGrade(getMidtermGrade(Number(result.test || 0)))}>
-                          {getMidtermGrade(Number(result.test || 0))}
+                        <td className={getColorForGrade(getMidtermGrade(Number(result.midtermScore ?? result.test ?? 0)))}>
+                          {getMidtermGrade(Number(result.midtermScore ?? result.test ?? 0))}
                         </td>
                         <td>{result.remark || "-"}</td>
                       </>
@@ -934,8 +872,8 @@ const uploadResult = studentData?.uploadResult;
                         <td className={getColorForScore(result.total || 0)}>
                           {result.total || "-"}
                         </td>
-                        <td className={getColorForGrade(result.grade || "")}>
-                          {result.grade || "-"}
+                        <td className={getColorForGrade(determineGrade(subjectTotal(result), classLevel))}>
+                          {determineGrade(subjectTotal(result), classLevel)}
                         </td>
                         <td>{result.remark || "-"}</td>
                       </>
