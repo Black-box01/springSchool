@@ -1,16 +1,16 @@
 // CBT scoring rules — single source of truth for every exam session type.
-// The school's marking scheme is Test (30) + Project (10) + Examination (60) = 100,
-// and the mid-term test alone is scored out of 30. A CBT paper contributes to
-// exactly one of those sections, so its recorded marks can never exceed the
-// section maximum, no matter how many questions the paper contains.
+// The school's marking scheme is CA (20) + Midterm Test (20) + Examination (60)
+// = 100. A CBT paper contributes to exactly one of those sections, so its
+// recorded marks can never exceed the section maximum, no matter how many
+// questions the paper contains.
 
 import { getClassLevelGroup } from './subjectUtils.js';
 
 // Maximum marks each result column can hold
-export const SECTION_MAX = { exam: 60, midterm: 30, test: 30, project: 10 };
+export const SECTION_MAX = { exam: 60, midterm: 20, test: 20, project: 0 };
 
 // Human label of the section a purpose writes into (for on-screen notes)
-export const SECTION_LABEL = { exam: "Examination", midterm: "Test" };
+export const SECTION_LABEL = { exam: "Examination", midterm: "Midterm Test" };
 
 // 'exam' | 'midterm' | null — null means "do not persist" (practice/unknown).
 // Comparison is trimmed + lowercased on purpose: papers stored with 'Midterm',
@@ -22,12 +22,12 @@ export function normalizePurpose(purpose) {
   return null;
 }
 
-// Section ceiling for a normalized purpose ('exam' -> 60, everything else 30)
+// Section ceiling for a normalized purpose ('exam' -> 60, everything else 20)
 export const sectionMaxFor = (norm) =>
   norm === "exam" ? SECTION_MAX.exam : SECTION_MAX.midterm;
 
-// Grade bands expressed as a percentage of the section maximum, so a 54/60 and a
-// 27/30 both read as a percentage rather than being judged against the wrong
+// Grade bands expressed as a percentage of the section maximum, so a 54/60 and an
+// 18/20 both read as a percentage rather than being judged against the wrong
 // scale. The percentage is then graded with the class's own bands.
 export function gradeFor(score, sectionMax, classNameOrLevel) {
   const max = Number(sectionMax) || 0;

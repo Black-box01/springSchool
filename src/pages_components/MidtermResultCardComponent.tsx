@@ -8,7 +8,7 @@ import { supabase } from "../supabaseClient";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/router';
-import { abbreviateSubject } from '../utils/subjectUtils';
+import { abbreviateSubject, calculateMidtermGrade } from '../utils/subjectUtils';
 
 interface Settings {
   id: number;
@@ -50,6 +50,8 @@ interface SubjectResult {
   test?: string;
   project?: string;
   examination?: string;
+  midtermScore?: string;
+  midtermGrade?: string;
   note?: string;
   homework?: string;
   ca1?: string;
@@ -161,19 +163,25 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
         (result.note !== null && result.note !== undefined && result.note !== "" && result.note !== "0") ||
         (result.ca1 !== null && result.ca1 !== undefined && result.ca1 !== "" && result.ca1 !== "0");
       
-      const hasProjectScore = 
-        (result.project !== null && result.project !== undefined && result.project !== "" && result.project !== "0") ||
-        (result.homework !== null && result.homework !== undefined && result.homework !== "" && result.homework !== "0");
-      
-      const hasExamScore = 
-        (result.examination !== null && result.examination !== undefined && result.examination !== "" && result.examination !== "0") ||
-        (result.exam !== null && result.exam !== undefined && result.exam !== "" && result.exam !== "0") ||
-        (result.cbt !== null && result.cbt !== undefined && result.cbt !== "" && result.cbt !== "0");
-      
+      const hasMidtermScore =
+        (result.midtermScore !== null && result.midtermScore !== undefined && result.midtermScore !== "" && result.midtermScore !== "0");
+
       // Only include subjects that have at least one score
-      return hasTestScore || hasProjectScore || hasExamScore;
+      return hasTestScore || hasMidtermScore;
     }
   );
+
+  // A midterm card is scored out of 20 per subject, so its totals are rebuilt
+  // from midtermScore/test rather than the stored full-term overallTotal.
+  const midtermScoreOf = (result: SubjectResult) => {
+    const value = Number(result.midtermScore ?? result.test ?? result.note ?? result.ca1 ?? 0);
+    return Number.isFinite(value) ? value : 0;
+  };
+  const midtermTotal = (termResult || []).reduce((sum, result) => sum + midtermScoreOf(result), 0);
+  const midtermAverage = termResult && termResult.length ? midtermTotal / termResult.length : 0;
+  const midtermAverageGrade = termResult && termResult.length
+    ? calculateMidtermGrade(midtermAverage, studentData?.studentClass || "")
+    : "-";
 
   const uploadResult = studentData?.uploadmidtermresult;
   
@@ -329,7 +337,7 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
 
     // Get current student's total score
     const currentStudentTotal = termResult.reduce((sum, subject) => {
-      return sum + (subject.total || 0);
+      return sum + midtermScoreOf(subject);
     }, 0);
 
     // Get all students in the same class who have midterm results
@@ -352,13 +360,11 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
       
       if (studentResults && studentResults.length > 0) {
         // Only include students who have actual scores
-        const hasValidScores = studentResults.some(subject => 
-          (subject.total !== null && subject.total !== undefined && subject.total > 0)
-        );
+        const hasValidScores = studentResults.some(subject => midtermScoreOf(subject) > 0);
         
         if (hasValidScores) {
           const total = studentResults.reduce((sum, subject) => {
-            return sum + (subject.total || 0);
+            return sum + midtermScoreOf(subject);
           }, 0);
           classTotals.push({ name: classmate.studentName, total });
         }
@@ -376,11 +382,10 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
 
   // Helper function to get color based on score
   const getColorForScore = (score: number) => {
-    // For midterm results, the maximum score is 40 (test 30 + project 10)
-    // So we scale the thresholds accordingly (based on percentage)
-    if (score >= 32) return 'text-success';  // 80% of 40
-    if (score >= 24) return 'text-warning';  // 60% of 40
-    if (score >= 16) return 'text-info';    // 40% of 40
+    // The midterm test is out of 20; scale the colour thresholds by percentage.
+    if (score >= 16) return 'text-success';  // 80% of 20
+    if (score >= 12) return 'text-warning';  // 60% of 20
+    if (score >= 8) return 'text-info';     // 40% of 20
     return 'text-danger';
   };
 
@@ -483,7 +488,7 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
                 </td>
                 <td>
                   {/* <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position */}
-                  <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {overallScore?.overallTotal},
+                  <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {midtermTotal},
                 </td>
               </tr>
               <tr>
@@ -498,8 +503,8 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
                 </td>
                 <td style={{ color: 'green', fontWeight: 700 }}>
                   {/* <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {overallScore?.overallTotal}, */}
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{termResult && termResult.length > 0 ? (overallScore?.overallTotal / termResult.length).toFixed(2) : '0.00'},
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{overallScore?.overallGrade}
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{termResult && termResult.length > 0 ? midtermAverage.toFixed(2) : '0.00'},
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{midtermAverageGrade}
                 </td>
               </tr>
             </tbody>
@@ -535,9 +540,7 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
             <thead>
               <tr>
                 <th>Subject</th>
-                <th>Test (30)</th>
-                <th>Project (10)</th>
-                <th>Total (40)</th>
+                <th>Midterm Test (20)</th>
                 <th>Grade</th>
                 <th>Remarks</th>
               </tr>
@@ -547,24 +550,18 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
                 termResult.map((result) => (
                   <tr key={result.subjectName}>
                     <td>{result.subjectName.length > 20 ? abbreviateSubject(result.subjectName) : result.subjectName}</td>
-                    <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
-                      {result.test || result.note || result.ca1 || "-"}
+                    <td className={getColorForScore(Number(result.midtermScore || result.test || 0))}>
+                      {result.midtermScore || result.test || result.note || result.ca1 || "-"}
                     </td>
-                    <td className={getColorForScore(Number(result.project || result.homework || 0))}>
-                      {result.project || result.homework || "-"}
-                    </td>
-                    <td className={getColorForScore(result.total || 0)}>
-                      {result.total || "-"}
-                    </td>
-                    <td className={getColorForGrade(result.grade || "")}>
-                      {result.grade || "-"}
+                    <td className={getColorForGrade(result.midtermGrade || result.grade || "")}>
+                      {result.midtermGrade || calculateMidtermGrade(Number(result.midtermScore || result.test || 0), studentData?.studentClass || "") || "-"}
                     </td>
                     <td>{result.remark || "-"}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="text-center">
+                  <td colSpan={4} className="text-center">
                     No midterm results found
                   </td>
                 </tr>
@@ -663,7 +660,7 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
             </div>
             <div className="col-sm-6">
               <div className="remark-card">
-                <h5 className="text-center section-title">Principal's Remark</h5>
+                <h5 className="text-center section-title">Head of School's Remark</h5>
                 <p className="remark-text">{overallScore?.overallPrincipalRemark || 'No remark available'}</p>
               </div>
             </div>

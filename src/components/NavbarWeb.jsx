@@ -56,14 +56,16 @@ export const NavbarWeb = () => {
       try {
         const { data, error } = await supabase
           .from('spring_settings')
-          .select('resultLock');
+          .select('resultLock, lockResult');
           
         if (error) {
           throw error;
         }
         
         // Use the first row if data exists, otherwise default to false
-        setLock(data && data.length > 0 ? data[0]?.resultLock || false : false);
+        const row = data && data.length > 0 ? data[0] : null;
+        // Older settings rows only carry lockResult.
+        setLock(Boolean(row?.resultLock || row?.lockResult));
       } catch (err) {
         console.error('Error fetching lock status:', err.message);
       }

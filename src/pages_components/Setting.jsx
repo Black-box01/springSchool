@@ -127,7 +127,10 @@ const [newDetailContent, setNewDetailContent] = useState('');
         setContactContent(settings.contactContent || { email: '', phone: '', address: '' });
         setAdminEmail(settings.adminEmail || ''); // Set admin email
         setCbtPassword(settings.cbtPassword || '');
-        setLockResult(settings.lockResult || false); // Fetch lockResult value
+        // The student portal and public site read resultLock; older rows only
+        // carry lockResult. Treat either flag as locked so the toggle governs
+        // every surface.
+        setLockResult(Boolean(settings.lockResult || settings.resultLock));
       }
       
       // Fetch class-specific fees
@@ -672,7 +675,7 @@ const handleRemoveDetail = (index) => {
                 </div>
               </div>
 
-              {devAuth && devAuth.some && devAuth.some((auth) => auth.email === user?.user_metadata?.email) && (
+              {isDevUser && (
                 <div className="lock-result-group">
                   <div className="lock-result-text">
                     <span className="lock-result-title"><RiLockLine /> Lock Result</span>
@@ -690,10 +693,21 @@ const handleRemoveDetail = (index) => {
                           setLockResult(newLockResult); // Update state
 
                           // Save the updated value to Supabase
-                          const { error } = await supabase
+                          // Write both column names: the admin toggle historically
+                          // wrote lockResult while the student/public portals read
+                          // resultLock. Keep them in sync, falling back to the
+                          // legacy column if the row predates the second one.
+                          let { error } = await supabase
                             .from('spring_settings')
-                            .update({ lockResult: newLockResult })
+                            .update({ lockResult: newLockResult, resultLock: newLockResult })
                             .eq('user_id', user.id);
+
+                          if (error && /resultLock/i.test(error.message || '')) {
+                            ({ error } = await supabase
+                              .from('spring_settings')
+                              .update({ lockResult: newLockResult })
+                              .eq('user_id', user.id));
+                          }
 
                           if (error) throw error;
 

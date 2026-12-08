@@ -82,10 +82,10 @@ const determineGrade = (total, classLevelGroup) => {
 };
 
 const calculateMidtermGrade = (score, classLevelGroup) => {
-  // Midterm scores are out of 30; grade them as a percentage so the same
+  // Midterm scores are out of 20; grade them as a percentage so the same
   // nursery/primary bands apply to midterms and full term results.
   const value = Number(score) || 0;
-  const percentage = Math.max(0, Math.min(100, (value / 30) * 100));
+  const percentage = Math.max(0, Math.min(100, (value / 20) * 100));
   return determineGrade(percentage, classLevelGroup);
 };
 
@@ -98,7 +98,7 @@ function entryHasScore(entry, isMidterm) {
     return has(entry.midtermScore) || has(entry.test);
   }
   const has = (v) => v !== undefined && v !== null && v !== "";
-  return has(entry.test) || has(entry.project) || has(entry.examination);
+  return has(entry.test) || has(entry.midtermScore) || has(entry.examination);
 }
 
 const num = (v) => {
@@ -210,7 +210,13 @@ function ResultCard({
         score = num(s.midtermScore !== "" && s.midtermScore != null ? s.midtermScore : s.test);
         grade = calculateMidtermGrade(score, classLevel);
       } else {
-        score = num(s.total) || num(s.test) + num(s.project) + num(s.examination);
+        // Show the same total the entry/report screens show: CA + Midterm +
+        // Exam. A stored total is only used for legacy rows with no components.
+        const hasComponents = [s.test, s.midtermScore, s.examination]
+          .some((value) => value !== undefined && value !== null && String(value).trim() !== "");
+        score = hasComponents
+          ? num(s.test) + num(s.midtermScore) + num(s.examination)
+          : num(s.total);
         grade = determineGrade(score, classLevel);
       }
       return { name: prettySubject(normalizeSubjectName(s.subjectName, entry.cls)), score, grade };
@@ -247,7 +253,7 @@ function ResultCard({
           {rows.view.map((r, i) => (
             <div key={i} style={styles.row}>
               <span style={styles.subj} title={r.name}>{r.name}</span>
-              <span style={{ fontWeight: 600 }}>{isMidterm ? `${r.score}/30` : `${r.score}/100`}</span>
+              <span style={{ fontWeight: 600 }}>{isMidterm ? `${r.score}/20` : `${r.score}/100`}</span>
               <span style={{ minWidth: 30, textAlign: "right", fontWeight: 700 }}>{r.grade}</span>
             </div>
           ))}

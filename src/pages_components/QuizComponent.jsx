@@ -1003,7 +1003,7 @@ const QuizComponent = () => {
   };
 
   // Marks a subject entry can hold: nothing may exceed its own section maximum
-  // (Test 30, Project 10, Examination 60), whatever a caller hands in.
+  // (CA 20, Midterm Test 20, Examination 60), whatever a caller hands in.
   const clampToSection = (field, value) => {
     const n = parseFloat(value);
     if (!Number.isFinite(n)) return 0;
@@ -1136,16 +1136,17 @@ const QuizComponent = () => {
 
     const previous = index !== -1 ? storedSubjects[index] : {};
     const entry = { ...previous, subjectName: canonicalSubject };
-    if (purposeNorm === 'midterm') entry.test = String(marks);
+    if (purposeNorm === 'midterm') entry.midtermScore = String(marks);
     else entry.examination = String(marks);
 
     // Rebuild the total from clamped components, so this row can never add up to
-    // more than 100 or show an Examination above 60
-    const testTotal = clampToSection('midterm', entry.test);
-    const projectTotal = clampToSection('project', entry.project);
+    // more than 100 or show an Examination above 60.
+    const caTotal = clampToSection('test', entry.test);
+    const midtermTotal = clampToSection('midterm', entry.midtermScore);
     const examTotal = clampToSection('exam', entry.examination);
-    entry.total = testTotal + projectTotal + examTotal;
-    entry.grade = gradeFor(entry.total, 100, job.studentClass || newClass);
+    entry.total = caTotal + midtermTotal + examTotal;
+    // A midterm total is out of 20; a full-term total is out of 100.
+    entry.grade = gradeFor(entry.total, purposeNorm === 'midterm' ? 20 : 100, job.studentClass || newClass);
     if (entry.remark === undefined || entry.remark === null) entry.remark = "";
     entry.cbtKey = job.submissionKey;
     entry.cbt = {
@@ -1153,7 +1154,7 @@ const QuizComponent = () => {
       questionCount,
       paperMax: max,
       stored: marks,
-      section: purposeNorm === 'midterm' ? 'test' : 'examination',
+      section: purposeNorm === 'midterm' ? 'midterm' : 'examination',
       sessionType: job.sessionType || 'objective',
       submittedAt: job.queuedAt || new Date().toISOString(),
     };

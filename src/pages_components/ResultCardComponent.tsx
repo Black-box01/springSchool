@@ -234,9 +234,8 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
         (result.note !== null && result.note !== undefined && result.note !== "" && result.note !== "0") ||
         (result.ca1 !== null && result.ca1 !== undefined && result.ca1 !== "" && result.ca1 !== "0");
       
-      const hasProjectScore = 
-        (result.project !== null && result.project !== undefined && result.project !== "" && result.project !== "0") ||
-        (result.homework !== null && result.homework !== undefined && result.homework !== "" && result.homework !== "0");
+      const hasMidtermScore =
+        (result.midtermScore !== null && result.midtermScore !== undefined && result.midtermScore !== "" && result.midtermScore !== "0");
       
       const hasExamScore = 
         (result.examination !== null && result.examination !== undefined && result.examination !== "" && result.examination !== "0") ||
@@ -245,7 +244,7 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
       
       // Only include subjects that have at least one score
       // For midterm, we only care about test score, but keeping existing logic is fine as we filter columns later
-      return hasTestScore || hasProjectScore || hasExamScore;
+      return hasTestScore || hasMidtermScore || hasExamScore;
     }
   );
 
@@ -272,15 +271,25 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   const classLevel = getClassLevelGroup(studentData?.studentClass || "");
   const subjectTotal = (result: SubjectResult) => {
     if (isMidterm) return Number(result.midtermScore ?? result.test ?? 0);
+    // The card's total must equal the columns it prints (CA + Midterm + Exam).
+    // Stored totals are only a fallback for legacy rows with no components left.
+    const hasComponent = [result.test, result.note, result.ca1, result.midtermScore,
+      result.examination, result.exam, result.cbt]
+      .some((value) => value !== null && value !== undefined && String(value).trim() !== "");
+    const computed = Number(result.test || result.note || result.ca1 || 0)
+      + Number(result.midtermScore || 0)
+      + Number(result.examination || result.exam || result.cbt || 0);
+    if (hasComponent) return computed;
     const stored = Number(result.total);
-    if (Number.isFinite(stored) && stored > 0) return stored;
-    return Number(result.test || result.note || result.ca1 || 0)
-      + Number(result.project || result.homework || 0)
-      + Number(result.examination || result.exam || 0);
+    return Number.isFinite(stored) ? stored : computed;
   };
+  const computedOverallTotal = normalizedTermResult.reduce((sum, result) => sum + subjectTotal(result), 0);
+  const storedOverallTotal = Number(overallScore?.overallTotal);
   const overallTotal = isMidterm
     ? midtermTotal
-    : (Number(overallScore?.overallTotal) || normalizedTermResult.reduce((sum, result) => sum + subjectTotal(result), 0));
+    : (normalizedTermResult.length > 0
+        ? computedOverallTotal
+        : (Number.isFinite(storedOverallTotal) ? storedOverallTotal : 0));
   const overallAverage = normalizedTermResult.length > 0 ? overallTotal / normalizedTermResult.length : 0;
   const overallGrade = normalizedTermResult.length === 0
     ? (overallScore?.overallGrade || "-")
@@ -498,21 +507,21 @@ const uploadResult = studentData?.uploadResult;
 
     const bands: Array<[string, string, string]> = nursery
       ? (isMidterm
-          ? [["27-30", "A", "Distinction"], ["24-26", "B", "Very Good"], ["18-23", "C", "Good"], ["15-17", "D", "Pass"], ["0-14", "E", "Fail"]]
+          ? [["18-20", "A", "Distinction"], ["16-17", "B", "Very Good"], ["12-15", "C", "Good"], ["10-11", "D", "Pass"], ["0-9", "E", "Fail"]]
           : [["90-100", "A", "Distinction"], ["80-89", "B", "Very Good"], ["60-79", "C", "Good"], ["50-59", "D", "Pass"], ["0-49", "E", "Fail"]])
       : secondary
         ? (isMidterm
-            ? [["29-30", "A+", "Excellent"], ["26-28", "A", "Very Good"], ["24-25", "B+", "Good"], ["21-23", "B", "Satisfactory"], ["20", "C+", "Fair"], ["17-19", "C", "Average"], ["14-16", "D", "Below Average"], ["0-13", "E", "Poor"]]
+            ? [["96-100%", "A+", "Excellent"], ["86-95%", "A", "Very Good"], ["80-85%", "B+", "Good"], ["70-79%", "B", "Satisfactory"], ["66-69%", "C+", "Fair"], ["56-65%", "C", "Average"], ["46-55%", "D", "Below Average"], ["0-45%", "E", "Poor"]]
             : [["96-100", "A+", "Excellent"], ["86-95", "A", "Very Good"], ["80-85", "B+", "Good"], ["70-79", "B", "Satisfactory"], ["66-69", "C+", "Fair"], ["56-65", "C", "Average"], ["46-55", "D", "Below Average"], ["0-45", "E", "Poor"]])
         : (isMidterm
-            ? [["24-30", "A", "Excellent"], ["21-23", "B+", "Very Good"], ["18-20", "B", "Good"], ["15-17", "C", "Fair"], ["12-14", "D", "Weak"], ["0-11", "E", "Failed"]]
+            ? [["16-20", "A", "Excellent"], ["14-15", "B+", "Very Good"], ["12-13", "B", "Good"], ["10-11", "C", "Fair"], ["8-9", "D", "Weak"], ["0-7", "E", "Failed"]]
             : [["80-100", "A", "Excellent"], ["70-79", "B+", "Very Good"], ["60-69", "B", "Good"], ["50-59", "C", "Fair"], ["40-49", "D", "Weak"], ["0-39", "E", "Failed"]]);
 
     return (
       <table className="table table-bordered table-sm redesigned-table">
         <thead className="table-light">
           <tr>
-            <th>Score Range</th>
+            <th>{isMidterm && secondary ? "Score Range (%)" : "Score Range"}</th>
             <th>Grade</th>
             <th>Description</th>
           </tr>
@@ -827,14 +836,14 @@ const uploadResult = studentData?.uploadResult;
                 <th>Subject</th>
                 {isMidterm ? (
                   <>
-                    <th>Midterm Score (30)</th>
+                    <th>Midterm Test (20)</th>
                     <th>Grade</th>
                     <th>Remarks</th>
                   </>
                 ) : (
                   <>
-                    <th>Test (30)</th>
-                    <th>Project (10)</th>
+                    <th>CA (20)</th>
+                    <th>Midterm Test (20)</th>
                     <th>Examination (60)</th>
                     <th>Total (100)</th>
                     <th>Grade</th>
@@ -863,8 +872,8 @@ const uploadResult = studentData?.uploadResult;
                         <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
                           {result.test || result.note || result.ca1 || "-"}
                         </td>
-                        <td className={getColorForScore(Number(result.project || result.homework || 0))}>
-                          {result.project || result.homework || "-"}
+                        <td className={getColorForScore(Number(result.midtermScore || 0))}>
+                          {result.midtermScore || "-"}
                         </td>
                         <td className={getColorForScore(Number(result.examination || result.exam || 0))}>
                           {result.examination || result.exam || "-"}
@@ -988,7 +997,7 @@ const uploadResult = studentData?.uploadResult;
             <section className='footer'>
               <div>
                 <p><strong>Form Teacher's comment: </strong>{overallScore?.overallRemark}</p>
-                <p><strong>Head of School comment: </strong>{overallScore?.overallPrincipalRemark}</p>
+                <p><strong>Head of School&apos;s Remark: </strong>{overallScore?.overallPrincipalRemark}</p>
               </div>
               <div>
                 <p><strong>Debit Amount: </strong>{debitAmount ? `₦ ${debitAmount.toLocaleString()}` : '—'}</p>
