@@ -3,6 +3,12 @@ import SideNav from "../components/SideNav";
 import BottomNav from "../components/BottomNav";
 import { supabase } from "../supabaseClient";
 import UnauthorizedModal from "../components/UnauthorizedModal";
+import {
+  fetchAuthRoles,
+  isAdmin as isAdminRole,
+  isDev as isDevRole,
+  isTeacher as isTeacherRole,
+} from "../utils/authUtils";
 
 const SIDEBAR_WIDTH_EXPANDED = 252; // keep in sync with SideNav.jsx
 const SIDEBAR_WIDTH_COLLAPSED = 76; // keep in sync with SideNav.jsx
@@ -33,32 +39,32 @@ const AdminLayout = ({ children }) => {
         }
         
         setUser(currentUser);
-        
-        // Fetch user authorization data
-        const { data: userData, error: userError } = await supabase
-          .from('spring_userauth')
-          .select('email');
-        
-        if (userError) throw userError;
-        setUserAuth(userData || []);
-        
-        // Fetch teacher authorization data
-        const { data: teacherData, error: teacherError } = await supabase
-          .from('spring_teacherauth')
-          .select('email');
-        
-        if (teacherError) throw teacherError;
-        setTeacherAuth(teacherData || []);
-        
-        // Check if user is authorized (either admin or teacher)
-        const isTeacher = teacherData && teacherData.some(auth => auth.email === currentUser?.user_metadata?.email);
-        const isAdmin = userData && userData.some(auth => auth.email === currentUser?.user_metadata?.email);
-        
+
+        // The canonical login email is what Supabase Auth stores on the user.
+        // user_metadata.email is only a convenience copy and older accounts
+        // (including admins provisioned before this fix) may not have it, so
+        // never rely on metadata alone.
+        const email = String(currentUser.email || currentUser.user_metadata?.email || "").trim().toLowerCase();
+
+        // Read every role list through the shared helpers so admin, developer,
+        // teacher and suspended-account rules match the login page exactly.
+        const roles = await fetchAuthRoles(supabase);
+        const disabled = roles.disabledEmails || [];
+
+        const isAdminUserRole = isAdminRole(email, roles.adminEmails, disabled);
+        const isDeveloper = isDevRole(email, roles.devEmails, disabled);
+        const isTeacher = isTeacherRole(email, roles.teacherEmails, disabled);
+        const isAdminAccount = isAdminUserRole || isDeveloper;
+
+        setUserAuth((roles.adminEmails || []).map((e) => ({ email: e })));
+        setTeacherAuth((roles.teacherEmails || []).map((e) => ({ email: e })));
+
         setIsTeacherUser(isTeacher);
-        setIsAdminUser(isAdmin);
-        
-        // User is authorized if they are either an admin or a teacher
-        setIsAuthorized(isTeacher || isAdmin);
+        setIsAdminUser(isAdminAccount);
+
+        // Admins, developers and teachers can enter the dashboard; suspended
+        // accounts resolve to no role and land on the unauthorized modal.
+        setIsAuthorized(isAdminAccount || isTeacher);
       } catch (error) {
         console.error('Error checking authorization:', error);
         setIsAuthorized(false);

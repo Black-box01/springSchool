@@ -32,6 +32,19 @@ export default function Login() {
   useEffect(() => {
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === "SIGNED_IN" && session?.user) {
+        // Older admin accounts (and logins created before the provisioning API
+        // copied the address) may not carry user_metadata.email. Backfill it
+        // from the canonical Auth email so the legacy role checks on every
+        // page keep working without another migration.
+        const canonicalEmail = String(session.user.email || "").trim().toLowerCase();
+        const metadataEmail = String(session.user.user_metadata?.email || "").trim().toLowerCase();
+        if (canonicalEmail && canonicalEmail !== metadataEmail) {
+          try {
+            await supabase.auth.updateUser({ data: { email: canonicalEmail } });
+          } catch (metaErr) {
+            console.warn("Could not backfill user_metadata.email", metaErr);
+          }
+        }
         try {
           const mail = session.user.user_metadata?.email || session.user.email;
           const roles = await fetchAuthRoles(supabase);

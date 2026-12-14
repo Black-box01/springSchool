@@ -51,10 +51,10 @@ const isDisabled = (email, disabledEmails = []) =>
   !!email && norm(email) !== norm(OWNER_EMAIL) && (disabledEmails || []).map(norm).includes(norm(email));
 
 export const isAdmin = (email, adminEmails = [], disabledEmails = []) =>
-  !!email && !isDisabled(email, disabledEmails) && adminEmails.includes(email);
+  !!email && !isDisabled(email, disabledEmails) && adminEmails.map(norm).includes(norm(email));
 
 export const isTeacher = (email, teacherEmails = [], disabledEmails = []) =>
-  !!email && !isDisabled(email, disabledEmails) && teacherEmails.includes(email);
+  !!email && !isDisabled(email, disabledEmails) && teacherEmails.map(norm).includes(norm(email));
 
 export const isSecretary = (email, secretaryEmails = [], disabledEmails = []) =>
   !!email && !isDisabled(email, disabledEmails) && secretaryEmails.map(norm).includes(norm(email));

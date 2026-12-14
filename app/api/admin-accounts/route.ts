@@ -89,6 +89,26 @@ export async function GET(request: Request) {
       if (row?.email && row?.name) nameByEmail[norm(row.email)] = row.name;
     }
 
+    // Repair admin logins provisioned before the API started copying the email
+    // into user_metadata. Several dashboard screens still test that field, so
+    // backfill it here rather than leaving those accounts half-authorised.
+    await Promise.all(
+      (rolesRes.data || []).map(async (row: any) => {
+        const email = norm(row.email);
+        const user = findAuthUser(users, email);
+        if (!user) return;
+        if (String(user.user_metadata?.email || '').trim().toLowerCase() === email) return;
+        try {
+          const { data } = await admin.auth.admin.updateUserById(user.id, {
+            user_metadata: { ...(user.user_metadata || {}), email },
+          });
+          if (data?.user) user.user_metadata = (data.user as any).user_metadata;
+        } catch {
+          // Listing must keep working even if a repair call fails.
+        }
+      })
+    );
+
     const admins = (rolesRes.data || [])
       .map((row: any) => norm(row.email))
       .filter((email: string) => email && !DEV_EMAILS.map(norm).includes(email) && email !== norm(OWNER_EMAIL))
@@ -170,7 +190,7 @@ export async function POST(request: Request) {
           email,
           password,
           email_confirm: true,
-          user_metadata: { full_name: name, role: 'admin' },
+          user_metadata: { full_name: name, role: 'admin', email },
         });
         createdUser = (res.data?.user || null) as unknown as AdminUser | null;
         createError = res.error;
@@ -291,9 +311,14 @@ export async function PATCH(request: Request) {
         updates.email_confirm = true;
       }
       if (password) updates.password = password;
-      if (name !== undefined) {
-        updates.user_metadata = { ...(currentUser.user_metadata || {}), full_name: name, role: 'admin' };
-      }
+      // Always refresh the metadata copy of the address and role — this also
+      // repairs admin logins provisioned before the email copy existed.
+      updates.user_metadata = {
+        ...(currentUser.user_metadata || {}),
+        ...(name !== undefined ? { full_name: name } : {}),
+        role: 'admin',
+        email: newEmail,
+      };
       if (Object.keys(updates).length) {
         const { error: authErr } = await admin.auth.admin.updateUserById(currentUser.id, updates);
         if (authErr) {
@@ -306,7 +331,7 @@ export async function PATCH(request: Request) {
         email: newEmail,
         password,
         email_confirm: true,
-        user_metadata: { full_name: name || '', role: 'admin' },
+        user_metadata: { full_name: name || '', role: 'admin', email: newEmail },
       });
       if (createErr || !created?.user) {
         return NextResponse.json({ error: 'Could not create the login: ' + (createErr?.message || 'unknown error') }, { status: 500 });

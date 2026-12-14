@@ -163,24 +163,22 @@ const SideNav = ({ collapsed, setCollapsed }) => {
     initializeData();
   }, []);
 
-  // Role helpers for the new feature pages
-  const userEmail = user?.user_metadata?.email;
-  const isAdminUser = !!(userauth && userauth.some && userauth.some(auth => auth.email === userEmail));
+  // Role helpers for the new feature pages. Prefer the canonical Auth email;
+  // user_metadata.email may be absent on accounts created by older tooling.
+  const userEmail = user?.email || user?.user_metadata?.email;
+  const userEmailNorm = String(userEmail || "").trim().toLowerCase();
+  const isAdminUser = !!(userauth && userauth.some && userauth.some(auth => String(auth.email || "").trim().toLowerCase() === userEmailNorm));
   const isDevUser = !!(
-    DEV_EMAILS.includes((userEmail || "").toLowerCase()) ||
-    DEV_EMAILS.includes((user?.email || "").toLowerCase()) ||
-    (devAuth && devAuth.some && (devAuth.some(auth => auth.email === userEmail) || devAuth.some(auth => auth.email === user?.email)))
+    DEV_EMAILS.map((e) => e.toLowerCase()).includes(userEmailNorm) ||
+    (devAuth && devAuth.some && devAuth.some(auth => String(auth.email || "").trim().toLowerCase() === userEmailNorm))
   );
   // Staff attendance / data tools / audit logs: admin + developer only
   const canManageStaff = isAdminUser || isDevUser;
   // Ultimate super_admin (owner) only — the Roles & Access surface
-  const isOwnerUser = !!(
-    (userEmail || "").toLowerCase() === OWNER_EMAIL.toLowerCase() ||
-    (user?.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase()
-  );
+  const isOwnerUser = userEmailNorm === OWNER_EMAIL.toLowerCase();
   // Secretary: read-only view only — never the admin toolset
   const isSecretaryUser = !isAdminUser && !isDevUser && !!(
-    secretaryAuth && secretaryAuth.some && secretaryAuth.some(auth => (auth.email || "").toLowerCase() === (userEmail || "").toLowerCase())
+    secretaryAuth && secretaryAuth.some && secretaryAuth.some(auth => String(auth.email || "").trim().toLowerCase() === userEmailNorm)
   );
   
   // Helper for active link styling
