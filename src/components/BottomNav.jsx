@@ -69,6 +69,7 @@ const MAIN_NAV = [
 // Sensitive tools – visible only to super_admins (developers).
 const DEV_NAV = [
   { path: "/idcards", icon: RiIdCardLine, label: "ID Cards" },
+  { path: "/admin_accounts", icon: RiShieldUserLine, label: "Admins" },
   { path: "/scratchcards", icon: RiKeyLine, label: "Scratch Cards" },
   { path: "/data_tools", icon: RiDatabase2Line, label: "Data Tools" },
   { path: "/auditlogs", icon: RiShieldCheckLine, label: "Audit Logs" },
