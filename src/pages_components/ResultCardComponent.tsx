@@ -9,7 +9,7 @@ import approved from '../assets/approved.png';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/router';
-import { calculateMidtermGrade, determineGrade, getClassLevelGroup, normalizeSubjectName } from '../utils/subjectUtils';
+import { calculateMidtermGrade, determineGrade, getClassLevelGroup, getScoreScheme, normalizeSubjectName } from '../utils/subjectUtils';
 
 interface Settings {
   id: number;
@@ -269,8 +269,17 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     : 0;
 
   const classLevel = getClassLevelGroup(studentData?.studentClass || "");
+  const isNurseryClass = !getScoreScheme(studentData?.studentClass || "").hasCA;
   const subjectTotal = (result: SubjectResult) => {
     if (isMidterm) return Number(result.midtermScore ?? result.test ?? 0);
+    // Nursery prints one 100-mark examination, so the total is that column.
+    if (isNurseryClass) {
+      const hasExam = [result.examination, result.exam, result.cbt]
+        .some((value) => value !== null && value !== undefined && String(value).trim() !== "");
+      if (hasExam) return Number(result.examination ?? result.exam ?? result.cbt ?? 0);
+      const storedNursery = Number(result.total);
+      return Number.isFinite(storedNursery) ? storedNursery : 0;
+    }
     // The card's total must equal the columns it prints (CA + Midterm + Exam).
     // Stored totals are only a fallback for legacy rows with no components left.
     const hasComponent = [result.test, result.note, result.ca1, result.midtermScore,
@@ -796,8 +805,8 @@ const uploadResult = studentData?.uploadResult;
                   </>
                 )}
                 <td style={{ color: 'green', fontWeight: 700 }}>
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallScore?.overallTotal},
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{normalizedTermResult && normalizedTermResult.length > 0 ? ((isMidterm ? midtermTotal : overallScore?.overallTotal) / normalizedTermResult.length).toFixed(2) : '0.00'},
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallTotal},
+                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{normalizedTermResult && normalizedTermResult.length > 0 ? ((isMidterm ? midtermTotal : overallTotal) / normalizedTermResult.length).toFixed(2) : '0.00'},
                   <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{overallGrade}
                 </td>
               </tr>
@@ -842,9 +851,13 @@ const uploadResult = studentData?.uploadResult;
                   </>
                 ) : (
                   <>
-                    <th>CA (20)</th>
-                    <th>Midterm Test (20)</th>
-                    <th>Examination (60)</th>
+                    {!isNurseryClass && (
+                      <>
+                        <th>CA (20)</th>
+                        <th>Midterm Test (20)</th>
+                      </>
+                    )}
+                    <th>Examination ({isNurseryClass ? 100 : 60})</th>
                     <th>Total (100)</th>
                     <th>Grade</th>
                     <th>Remarks</th>
@@ -869,12 +882,16 @@ const uploadResult = studentData?.uploadResult;
                       </>
                     ) : (
                       <>
-                        <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
-                          {result.test || result.note || result.ca1 || "-"}
-                        </td>
-                        <td className={getColorForScore(Number(result.midtermScore || 0))}>
-                          {result.midtermScore || "-"}
-                        </td>
+                        {!isNurseryClass && (
+                          <>
+                            <td className={getColorForScore(Number(result.test || result.note || result.ca1 || 0))}>
+                              {result.test || result.note || result.ca1 || "-"}
+                            </td>
+                            <td className={getColorForScore(Number(result.midtermScore || 0))}>
+                              {result.midtermScore || "-"}
+                            </td>
+                          </>
+                        )}
                         <td className={getColorForScore(Number(result.examination || result.exam || 0))}>
                           {result.examination || result.exam || "-"}
                         </td>
@@ -891,7 +908,7 @@ const uploadResult = studentData?.uploadResult;
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className="text-center">
+                  <td colSpan={isNurseryClass ? 5 : 7} className="text-center">
                     No results found
                   </td>
                 </tr>

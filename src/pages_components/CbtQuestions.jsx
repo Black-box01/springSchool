@@ -9,7 +9,7 @@ import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
 import { sendEmailNotification } from '../api/emailNotificationService';
 import { logAction } from '../api/auditLog';
-import { schoolSubjects, subjectsForClass } from '../utils/subjectUtils';
+import { getScoreScheme, schoolSubjects, subjectsForClass } from '../utils/subjectUtils';
 import { CLASS_OPTIONS, canonClass } from '../utils/classOptions';
 import { normalizePurpose, sectionMaxFor } from '../utils/cbtScoring';
 import {
@@ -111,7 +111,7 @@ const CbtQuestions = () => {
   // Section the paper feeds and the marks that section can hold, so the editor can
   // warn before a teacher declares a maximum the result sheet cannot store
   const purposeSection = normalizePurpose(newPurpose);
-  const purposeSectionMax = purposeSection ? sectionMaxFor(purposeSection) : 0;
+  const purposeSectionMax = purposeSection ? sectionMaxFor(purposeSection, newClass) : 0;
 
   // Get current user's email for audit trail
   const getCurrentUserEmail = () => {
@@ -643,6 +643,11 @@ Class: ${questionData.class}`;
 
   const handleSaveEditQuestion = async () => {
     try {
+      // Same nursery guard as creation — a midterm paper would never be used.
+      if (newPurpose === 'midterm' && !getScoreScheme(newClass).hasMidterm) {
+        toast.error('Nursery classes do not sit a midterm test. Set the purpose to Exam instead.');
+        return;
+      }
       setButtonText('Loading...');
       let imageUrl = newImage;
       if (imageFile) {
@@ -779,6 +784,12 @@ ${questionsList}`;
 
   const handleSaveQuestion = async () => {
     try {
+      // Nursery classes have no midterm test; their only paper is the 100-mark
+      // examination that feeds the full-term result.
+      if (newPurpose === 'midterm' && !getScoreScheme(newClass).hasMidterm) {
+        toast.error('Nursery classes do not sit a midterm test. Set the purpose to Exam instead.');
+        return;
+      }
       setButtonText('Saving...');
       
       // Determine target table based on session type
@@ -1473,7 +1484,9 @@ const typeMeta = SESSION_TYPES[question.sessionType] || SESSION_TYPES.objective;
                 
               >
                 <option value="practice">Practice</option>
-                <option value="midterm">Midterm</option>
+                <option value="midterm" disabled={!getScoreScheme(newClass).hasMidterm}>
+                  Midterm{!getScoreScheme(newClass).hasMidterm ? ' (not used in nursery)' : ''}
+                </option>
                 <option value="exam">Exam</option>
               </Form.Select>
             </Form.Group>

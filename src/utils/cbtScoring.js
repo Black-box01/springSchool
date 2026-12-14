@@ -4,7 +4,7 @@
 // recorded marks can never exceed the section maximum, no matter how many
 // questions the paper contains.
 
-import { getClassLevelGroup } from './subjectUtils.js';
+import { getClassLevelGroup, getScoreScheme } from './subjectUtils.js';
 
 // Maximum marks each result column can hold
 export const SECTION_MAX = { exam: 60, midterm: 20, test: 20, project: 0 };
@@ -22,9 +22,12 @@ export function normalizePurpose(purpose) {
   return null;
 }
 
-// Section ceiling for a normalized purpose ('exam' -> 60, everything else 20)
-export const sectionMaxFor = (norm) =>
-  norm === "exam" ? SECTION_MAX.exam : SECTION_MAX.midterm;
+// Section ceiling for a normalized purpose. A nursery examination is marked
+// out of 100; every other class keeps the CA 20 / Midterm 20 / Exam 60 scheme.
+export const sectionMaxFor = (norm, classNameOrLevel) => {
+  if (norm === "exam") return getScoreScheme(classNameOrLevel).max.examination;
+  return SECTION_MAX.midterm;
+};
 
 // Grade bands expressed as a percentage of the section maximum, so a 54/60 and an
 // 18/20 both read as a percentage rather than being judged against the wrong
@@ -113,11 +116,11 @@ export function scaleScore(correct, questionCount, paperMax) {
 
 // Marks finally stored in the result column: the scaled score, capped at the
 // section maximum. Returns null when the purpose must not be persisted.
-export function storedScore({ correct, questionCount, paperMax, purpose }) {
+export function storedScore({ correct, questionCount, paperMax, purpose, classNameOrLevel }) {
   const norm = normalizePurpose(purpose);
   if (!norm) return null;
   const scaled = scaleScore(correct, questionCount, paperMax);
-  return Math.min(scaled, sectionMaxFor(norm));
+  return Math.min(scaled, sectionMaxFor(norm, classNameOrLevel));
 }
 
 // Stable identity of one student's one attempt at one paper. Deliberately built

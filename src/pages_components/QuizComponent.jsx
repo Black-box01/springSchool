@@ -11,12 +11,11 @@ import { resolveResultRecipients } from '../utils/resultRecipients';
 import '../styles/QuizComponent.css';
 import '../styles/DetailedResults.css';
 import { FaCheck, FaTrophy, FaEye, FaEyeSlash } from 'react-icons/fa';
-import { normalizeSubjectName, subjectsForClass } from '../utils/subjectUtils';
+import { computeSubjectTotal, normalizeSubjectName, scoreMaxFor, subjectsForClass } from '../utils/subjectUtils';
 import {
   normalizePurpose,
   sectionMaxFor,
-  SECTION_LABEL,
-  SECTION_MAX,
+  SECTION_LABEL,
   recomputeCorrect,
   sanitizeAnswers,
   paperMaxScore,
@@ -89,7 +88,7 @@ const QuizComponent = () => {
   // back to the URL), normalised so 'Midterm' / 'EXAM ' cannot slip past the
   // clamps. null = nothing is persisted (practice papers).
   const normPurpose = normalizePurpose(examRow?.purpose ?? purpose);
-  const sectionMax = normPurpose ? sectionMaxFor(normPurpose) : 0;
+  const sectionMax = normPurpose ? sectionMaxFor(normPurpose, newClass) : 0;
 
   // Live, always-recomputed view of this attempt
   const correctCount = recomputeCorrect(answers, questions);
@@ -100,6 +99,7 @@ const QuizComponent = () => {
     questionCount: questions.length,
     paperMax,
     purpose: normPurpose,
+    classNameOrLevel: newClass,
   });
 
   useEffect(() => {
@@ -1002,13 +1002,6 @@ const QuizComponent = () => {
     }
   };
 
-  // Marks a subject entry can hold: nothing may exceed its own section maximum
-  // (CA 20, Midterm Test 20, Examination 60), whatever a caller hands in.
-  const clampToSection = (field, value) => {
-    const n = parseFloat(value);
-    if (!Number.isFinite(n)) return 0;
-    return Math.min(Math.max(n, 0), SECTION_MAX[field]);
-  };
 
   const asNumber = (value) => {
     const n = parseFloat(value);
@@ -1105,7 +1098,7 @@ const QuizComponent = () => {
     const correct = recomputeCorrect(job.answers, paper.questions);
     const max = paperMaxScore(paper, questionCount);
     const purposeNorm = normalizePurpose(paper.purpose ?? job.normPurpose);
-    const marks = storedScore({ correct, questionCount, paperMax: max, purpose: purposeNorm });
+    const marks = storedScore({ correct, questionCount, paperMax: max, purpose: purposeNorm, classNameOrLevel: job.studentClass || newClass });
     if (marks === null) return true;                                  // practice paper: nothing stored
 
     const termKey = termKeyFor(job.termLabel);
@@ -1139,12 +1132,10 @@ const QuizComponent = () => {
     if (purposeNorm === 'midterm') entry.midtermScore = String(marks);
     else entry.examination = String(marks);
 
-    // Rebuild the total from clamped components, so this row can never add up to
-    // more than 100 or show an Examination above 60.
-    const caTotal = clampToSection('test', entry.test);
-    const midtermTotal = clampToSection('midterm', entry.midtermScore);
-    const examTotal = clampToSection('exam', entry.examination);
-    entry.total = caTotal + midtermTotal + examTotal;
+    // Rebuild the total from the columns this class actually uses: nursery
+    // marks its 100-mark examination alone, other classes add CA + midterm.
+    const classForMarks = job.studentClass || newClass;
+    entry.total = computeSubjectTotal(entry, classForMarks);
     // A midterm total is out of 20; a full-term total is out of 100.
     entry.grade = gradeFor(entry.total, purposeNorm === 'midterm' ? 20 : 100, job.studentClass || newClass);
     if (entry.remark === undefined || entry.remark === null) entry.remark = "";
@@ -1275,7 +1266,7 @@ const QuizComponent = () => {
     const { correct, questionCount, max, marks, purposeNorm, paperQuestions } = summary;
     const examType = purposeNorm === 'midterm' ? 'Mid-term Test' : 'Exam';
     const sectionName = SECTION_LABEL[purposeNorm] || 'Examination';
-    const sectionTop = sectionMaxFor(purposeNorm);
+    const sectionTop = sectionMaxFor(purposeNorm, job.studentClass);
     const scaled = scaleScore(correct, questionCount, max);
     const percentage = questionCount > 0 ? ((correct / questionCount) * 100).toFixed(2) : '0.00';
 

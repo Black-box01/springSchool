@@ -8,7 +8,7 @@ import { supabase } from "../supabaseClient";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/router';
-import { abbreviateSubject, calculateMidtermGrade } from '../utils/subjectUtils';
+import { abbreviateSubject, calculateMidtermGrade, getScoreScheme } from '../utils/subjectUtils';
 
 interface Settings {
   id: number;
@@ -397,6 +397,10 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
     return 'text-danger';
   };
 
+  // Nursery classes have no midterm test — their only result is the 100-mark
+  // examination recorded on the full-term result.
+  const isNurseryClass = !getScoreScheme(studentData?.studentClass || "").hasCA;
+
   // Function to handle printing
   const handlePrint = () => {
     window.print();
@@ -546,7 +550,13 @@ const MidtermResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; 
               </tr>
             </thead>
             <tbody>
-              {termResult && termResult.length > 0 ? (
+              {isNurseryClass ? (
+                <tr>
+                  <td colSpan={4} className="text-center" style={{ padding: "16px 8px" }}>
+                    Nursery classes do not sit a midterm test. The 100-mark examination is recorded on the full-term result.
+                  </td>
+                </tr>
+              ) : termResult && termResult.length > 0 ? (
                 termResult.map((result) => (
                   <tr key={result.subjectName}>
                     <td>{result.subjectName.length > 20 ? abbreviateSubject(result.subjectName) : result.subjectName}</td>
