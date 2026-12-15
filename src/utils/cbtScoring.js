@@ -37,14 +37,6 @@ export function gradeFor(score, sectionMax, classNameOrLevel) {
   const pct = max > 0 ? ((Number(score) || 0) / max) * 100 : 0;
   const level = getClassLevelGroup(classNameOrLevel);
 
-  if (level === 'nursery') {
-    if (pct >= 90) return 'A';
-    if (pct >= 80) return 'B';
-    if (pct >= 60) return 'C';
-    if (pct >= 50) return 'D';
-    return 'E';
-  }
-
   if (level === 'secondary') {
     if (pct >= 96) return 'A+';
     if (pct >= 86) return 'A';

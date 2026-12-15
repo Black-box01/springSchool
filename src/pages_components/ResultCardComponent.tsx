@@ -9,7 +9,7 @@ import approved from '../assets/approved.png';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useRouter } from 'next/router';
-import { calculateMidtermGrade, determineGrade, getClassLevelGroup, getScoreScheme, normalizeSubjectName } from '../utils/subjectUtils';
+import { calculateMidtermGrade, determineGrade, getClassLevelGroup, getScoreScheme, normalizeSubjectName, PRE_NURSERY_CHECKLIST, PRE_NURSERY_RATINGS, isPreNurseryClass, normalizePreNurseryRating } from '../utils/subjectUtils';
 
 interface Settings {
   id: number;
@@ -63,6 +63,11 @@ interface SubjectResult {
   total?: number;
   remark?: string;
   subjectName: string;
+  itemId?: string;
+  rating?: string;
+  ratingLabel?: string;
+  section?: string;
+  category?: string;
 }
 
 interface overall {
@@ -226,8 +231,11 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
     return null;
   };
 
+  const isPreNursery = isPreNurseryClass(studentData?.studentClass || "");
   const termResult = resultScore()?.filter(
     (result) => {
+      // Pre-Nursery stores checklist ratings rather than numeric scores.
+      if (isPreNursery) return true;
       // Check if any of the score fields have values
       const hasTestScore = 
         (result.test !== null && result.test !== undefined && result.test !== "" && result.test !== "0") ||
@@ -294,17 +302,35 @@ const ResultCardComponent: React.FC<{ studentData?: ExtendedStudentData; passpor
   };
   const computedOverallTotal = normalizedTermResult.reduce((sum, result) => sum + subjectTotal(result), 0);
   const storedOverallTotal = Number(overallScore?.overallTotal);
-  const overallTotal = isMidterm
-    ? midtermTotal
-    : (normalizedTermResult.length > 0
-        ? computedOverallTotal
-        : (Number.isFinite(storedOverallTotal) ? storedOverallTotal : 0));
-  const overallAverage = normalizedTermResult.length > 0 ? overallTotal / normalizedTermResult.length : 0;
-  const overallGrade = normalizedTermResult.length === 0
-    ? (overallScore?.overallGrade || "-")
+  const overallTotal = isPreNursery
+    ? 0
     : isMidterm
-      ? calculateMidtermGrade(overallAverage, studentData?.studentClass || "")
-      : determineGrade(overallAverage, classLevel);
+      ? midtermTotal
+      : (normalizedTermResult.length > 0
+          ? computedOverallTotal
+          : (Number.isFinite(storedOverallTotal) ? storedOverallTotal : 0));
+  const overallAverage = normalizedTermResult.length > 0 ? overallTotal / normalizedTermResult.length : 0;
+  const overallGrade = isPreNursery
+    ? "-"
+    : normalizedTermResult.length === 0
+      ? (overallScore?.overallGrade || "-")
+      : isMidterm
+        ? calculateMidtermGrade(overallAverage, studentData?.studentClass || "")
+        : determineGrade(overallAverage, classLevel);
+
+  const preNurseryChecklist = PRE_NURSERY_CHECKLIST as Array<{
+    title: string;
+    sections: Array<{ title: string; items: Array<{ id: string; label: string; sub?: boolean }> }>;
+  }>;
+  const preNurseryRatings = PRE_NURSERY_RATINGS as Array<{ code: string; label: string }>;
+  const preNurseryRatingFor = (item: { id: string; label: string }) => {
+    const entries = termResult || [];
+    const match = entries.find((entry) =>
+      (entry.itemId && entry.itemId === item.id) ||
+      String(entry.subjectName || '').trim().toLowerCase() === item.label.toLowerCase()
+    );
+    return normalizePreNurseryRating(match?.rating ?? match?.grade ?? match?.remark ?? match?.ratingLabel);
+  };
 
   const formatSubjectName = (name: string) => {
     const canonical = normalizeSubjectName(name, studentData?.studentClass) || name;
@@ -495,11 +521,6 @@ const uploadResult = studentData?.uploadResult;
 
   // Colour a grade using the bands of the pupil's own level.
   const getColorForGrade = (grade: string) => {
-    if (classLevelGroup === "nursery") {
-      if (grade === "A" || grade === "B") return "good-grade";
-      if (grade === "C" || grade === "D") return "average-grade";
-      return "low-grade";
-    }
     if (grade === "A+" || grade === "A") return "good-grade";
     if (grade === "B+" || grade === "B" || grade === "C+") return "average-grade";
     if (grade === "C" || grade === "D" || grade === "E") return "low-grade";
@@ -516,8 +537,8 @@ const uploadResult = studentData?.uploadResult;
 
     const bands: Array<[string, string, string]> = nursery
       ? (isMidterm
-          ? [["18-20", "A", "Distinction"], ["16-17", "B", "Very Good"], ["12-15", "C", "Good"], ["10-11", "D", "Pass"], ["0-9", "E", "Fail"]]
-          : [["90-100", "A", "Distinction"], ["80-89", "B", "Very Good"], ["60-79", "C", "Good"], ["50-59", "D", "Pass"], ["0-49", "E", "Fail"]])
+          ? [["16-20", "A", "Excellent"], ["14-15", "B+", "Very Good"], ["12-13", "B", "Good"], ["10-11", "C", "Fair"], ["8-9", "D", "Weak"], ["0-7", "E", "Failed"]]
+          : [["80-100", "A", "Excellent"], ["70-79", "B+", "Very Good"], ["60-69", "B", "Good"], ["50-59", "C", "Fair"], ["40-49", "D", "Weak"], ["0-39", "E", "Failed"]])
       : secondary
         ? (isMidterm
             ? [["96-100%", "A+", "Excellent"], ["86-95%", "A", "Very Good"], ["80-85%", "B+", "Good"], ["70-79%", "B", "Satisfactory"], ["66-69%", "C+", "Fair"], ["56-65%", "C", "Average"], ["46-55%", "D", "Below Average"], ["0-45%", "E", "Poor"]]
@@ -772,7 +793,7 @@ const uploadResult = studentData?.uploadResult;
                 </td>
                 <td>
                   <strong>No. of Students in Class: </strong>{studentList?.length}</td>
-                {!isArchive && (
+                {!isArchive && !isPreNursery && (
                   <td>
                     <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position
                   </td>
@@ -783,7 +804,7 @@ const uploadResult = studentData?.uploadResult;
                 <td>
                   <strong>No. of Students in Class: </strong>{studentList?.length}
                 </td>
-                {!isArchive && (
+                {!isArchive && !isPreNursery && (
                   <td>
                     <strong>Position in Entire Class: </strong>{calculatePositionUsingSubjectScores()} Position
                     {/* <strong style={{ color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallScore?.overallTotal}, */}
@@ -805,9 +826,17 @@ const uploadResult = studentData?.uploadResult;
                   </>
                 )}
                 <td style={{ color: 'green', fontWeight: 700 }}>
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallTotal},
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{normalizedTermResult && normalizedTermResult.length > 0 ? ((isMidterm ? midtermTotal : overallTotal) / normalizedTermResult.length).toFixed(2) : '0.00'},
-                  <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{overallGrade}
+                  {isPreNursery ? (
+                    <>
+                      <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Assessment:</strong> Developmental Checklist
+                    </>
+                  ) : (
+                    <>
+                      <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Total Score:</strong> {isMidterm ? midtermTotal : overallTotal},
+                      <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Average: </strong>{normalizedTermResult && normalizedTermResult.length > 0 ? ((isMidterm ? midtermTotal : overallTotal) / normalizedTermResult.length).toFixed(2) : '0.00'},
+                      <strong style={{ paddingLeft: '5px', color: 'green', fontWeight: 700 }}>Grade: </strong>{overallGrade}
+                    </>
+                  )}
                 </td>
               </tr>
             </tbody>
@@ -818,7 +847,7 @@ const uploadResult = studentData?.uploadResult;
         <section className="result-section">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ flex: 1, textAlign: 'center' }}>
-              <h3 className="title">Academic Results</h3>
+              <h3 className="title">{isPreNursery ? "Pre-Nursery Developmental Assessment" : "Academic Results"}</h3>
             </div>
             {/* Print Button */}
             <div className="print-button-container">
@@ -839,6 +868,44 @@ const uploadResult = studentData?.uploadResult;
               </button>
             </div>
           </div>
+          {isPreNursery ? (
+            <table className="result-table prenursery-result-table">
+              <thead>
+                <tr>
+                  <th>EXERCISES OF PRACTICAL LIFE</th>
+                  {preNurseryRatings.map((rating) => (
+                    <th key={rating.code} style={{ textAlign: 'center', whiteSpace: 'normal' }}>{rating.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {preNurseryChecklist.map((category) => (
+                  <React.Fragment key={category.title}>
+                    {category.sections.map((section) => (
+                      <React.Fragment key={section.title}>
+                        <tr>
+                          <td colSpan={1 + preNurseryRatings.length} style={{ background: '#f8fafc', fontWeight: 700, textTransform: 'uppercase' }}>{section.title}</td>
+                        </tr>
+                        {section.items.map((item) => {
+                          const rating = preNurseryRatingFor(item);
+                          return (
+                            <tr key={item.id}>
+                              <td style={item.sub ? { paddingLeft: 24 } : undefined}>{item.sub ? `* ${item.label}` : item.label}</td>
+                              {preNurseryRatings.map((option) => (
+                                <td key={option.code} style={{ textAlign: 'center', fontWeight: 700 }}>
+                                  {rating === option.code ? '✓' : ''}
+                                </td>
+                              ))}
+                            </tr>
+                          );
+                        })}
+                      </React.Fragment>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
+          ) : (
           <table className="result-table">
             <thead>
               <tr>
@@ -915,6 +982,7 @@ const uploadResult = studentData?.uploadResult;
               )}
             </tbody>
           </table>
+          )}
         </section>
 
         {/* Affective Traits, Psychomotor Skills, and Key Information */}
@@ -1005,7 +1073,7 @@ const uploadResult = studentData?.uploadResult;
                 {/* Score Range and Grade Meaning in Table Format */}
                 <div className="col-sm-4 traits-card align">
                   <h5 className="text-center section-title">Score Range and Grade Meaning</h5>
-                  {renderGradingTable()}
+                  {!isPreNursery && renderGradingTable()}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={typeof approved === 'string' ? approved : approved.src || '/approved.png'} alt="approved" className="img-fluid" style={{ height: '90px', width: '120px' }} />
                 </div>

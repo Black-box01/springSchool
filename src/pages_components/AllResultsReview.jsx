@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import Modal from "react-bootstrap/Modal";
 import Spinner from "react-bootstrap/Spinner";
 import { canonicalizeClasses, canonClass } from "../utils/classOptions";
-import { getClassLevelGroup, getScoreScheme, normalizeSubjectName } from "../utils/subjectUtils";
+import { getClassLevelGroup, getScoreScheme, normalizeSubjectName, isPreNurseryClass, normalizePreNurseryRating, preNurseryRatingLabel } from "../utils/subjectUtils";
 import { logAction } from "../api/auditLog";
 import {
   RiEyeLine,
@@ -53,14 +53,7 @@ function isResultPublished(row, termLabel, resultType) {
 // ---- produces the stored values), so the preview matches the real card
 // Updated to support Nursery, Primary, and Secondary grading systems
 const determineGrade = (total, classLevelGroup) => {
-  if (classLevelGroup === "nursery") {
-    // Nursery grading: A = Distinction (90-100), B = Very Good (80-89), C = Good (60-79), D = Pass (50-59), E = Fail (0-49)
-    if (total >= 90) return "A";
-    if (total >= 80) return "B";
-    if (total >= 60) return "C";
-    if (total >= 50) return "D";
-    return "E";
-  } else if (classLevelGroup === "secondary") {
+  if (classLevelGroup === "secondary") {
     // Secondary grading system
     if (total >= 96) return "A+";
     if (total >= 86) return "A";
@@ -98,7 +91,7 @@ function entryHasScore(entry, isMidterm) {
     return has(entry.midtermScore) || has(entry.test);
   }
   const has = (v) => v !== undefined && v !== null && v !== "";
-  return has(entry.test) || has(entry.midtermScore) || has(entry.examination);
+  return has(entry.test) || has(entry.midtermScore) || has(entry.examination) || has(entry.rating);
 }
 
 const num = (v) => {
@@ -200,6 +193,7 @@ function ResultCard({
   onPublish,
   onUnpublish,
 }) {
+  const isPreNursery = isPreNurseryClass(entry.cls);
   const rows = useMemo(() => {
     const subjects = entry[isMidterm ? "midterm" : "general"] || [];
     const classLevel = getClassLevelGroup(entry.cls);
@@ -207,6 +201,10 @@ function ResultCard({
     const view = subjects.map((s) => {
       let score;
       let grade;
+      if (isPreNursery) {
+        const code = normalizePreNurseryRating(s.rating ?? s.ratingLabel ?? s.grade ?? s.remark);
+        return { name: prettySubject(normalizeSubjectName(s.subjectName, entry.cls)), score: 0, grade: preNurseryRatingLabel(code) || "-" };
+      }
       if (isMidterm) {
         score = num(s.midtermScore !== "" && s.midtermScore != null ? s.midtermScore : s.test);
         grade = calculateMidtermGrade(score, classLevel);
@@ -260,8 +258,14 @@ function ResultCard({
           {rows.view.map((r, i) => (
             <div key={i} style={styles.row}>
               <span style={styles.subj} title={r.name}>{r.name}</span>
-              <span style={{ fontWeight: 600 }}>{isMidterm ? `${r.score}/20` : `${r.score}/100`}</span>
-              <span style={{ minWidth: 30, textAlign: "right", fontWeight: 700 }}>{r.grade}</span>
+              {isPreNursery ? (
+                <span style={{ minWidth: 30, textAlign: "right", fontWeight: 700 }}>{r.grade}</span>
+              ) : (
+                <>
+                  <span style={{ fontWeight: 600 }}>{isMidterm ? `${r.score}/20` : `${r.score}/100`}</span>
+                  <span style={{ minWidth: 30, textAlign: "right", fontWeight: 700 }}>{r.grade}</span>
+                </>
+              )}
             </div>
           ))}
         </div>
@@ -270,11 +274,15 @@ function ResultCard({
       )}
 
       {entry.scored && (
-        <div style={styles.foot}>
-          <span>Total: <strong>{rows.total}</strong></span>
-          <span>Avg: <strong>{average}</strong></span>
-          <span>Overall: <strong>{overallGrade}</strong></span>
-        </div>
+        isPreNursery ? (
+          <div style={styles.foot}><span>Developmental Checklist</span></div>
+        ) : (
+          <div style={styles.foot}>
+            <span>Total: <strong>{rows.total}</strong></span>
+            <span>Avg: <strong>{average}</strong></span>
+            <span>Overall: <strong>{overallGrade}</strong></span>
+          </div>
+        )
       )}
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
