@@ -872,7 +872,7 @@ const uploadResult = studentData?.uploadResult;
             <table className="result-table prenursery-result-table">
               <thead>
                 <tr>
-                  <th>EXERCISES OF PRACTICAL LIFE</th>
+                  <th>ASSESSMENT AREA</th>
                   {preNurseryRatings.map((rating) => (
                     <th key={rating.code} style={{ textAlign: 'center', whiteSpace: 'normal' }}>{rating.label}</th>
                   ))}
@@ -881,11 +881,16 @@ const uploadResult = studentData?.uploadResult;
               <tbody>
                 {preNurseryChecklist.map((category) => (
                   <React.Fragment key={category.title}>
+                    <tr>
+                      <td colSpan={1 + preNurseryRatings.length} style={{ background: '#eef2f7', fontWeight: 700, letterSpacing: '.02em' }}>{category.title}</td>
+                    </tr>
                     {category.sections.map((section) => (
                       <React.Fragment key={section.title}>
-                        <tr>
-                          <td colSpan={1 + preNurseryRatings.length} style={{ background: '#f8fafc', fontWeight: 700, textTransform: 'uppercase' }}>{section.title}</td>
-                        </tr>
+                        {section.title.trim().toLowerCase() !== category.title.trim().toLowerCase() && (
+                          <tr>
+                            <td colSpan={1 + preNurseryRatings.length} style={{ background: '#f8fafc', fontWeight: 700, textTransform: 'uppercase' }}>{section.title}</td>
+                          </tr>
+                        )}
                         {section.items.map((item) => {
                           const rating = preNurseryRatingFor(item);
                           return (
