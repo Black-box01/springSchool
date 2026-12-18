@@ -717,8 +717,16 @@ const AttendanceTaker = () => {
   const deleteStaff = async (s) => {
     if (!window.confirm(`Remove ${s.name} from the staff directory? Past attendance records are kept.`)) return;
     try {
-      const { error } = await supabase.from("spring_staff").delete().eq("id", s.id);
-      if (error) throw error;
+      // Use the service-role API route: spring_staff_credentials (and other
+      // dependent rows) must be cleared before the staff row can be deleted,
+      // and that table is not reachable from the browser client.
+      const { data: { session: sess } } = await supabase.auth.getSession();
+      const res = await fetch(`/api/staff-accounts/${s.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${sess?.access_token || ""}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || `Delete failed (${res.status})`);
       toast.success(`${s.name} removed`);
       logAction(supabase, {
         email,
@@ -732,7 +740,7 @@ const AttendanceTaker = () => {
       await refreshStaff();
     } catch (err) {
       console.error(err);
-      toast.error("Delete failed: " + err.message);
+      toast.error(err.message || "Delete failed");
     }
   };
 

@@ -166,13 +166,43 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       try { await admin.auth.admin.signOut(staff.auth_user_id); } catch { /* ignore */ }
     }
 
+    // Remove/clear every row that references spring_staff BEFORE deleting the
+    // parent row. The live foreign keys are NO ACTION, so deleting the staff
+    // first fails with a constraint error (e.g. the issued-password row in
+    // spring_staff_credentials).
+    const { error: credDelErr } = await admin
+      .from('spring_staff_credentials')
+      .delete()
+      .eq('staff_id', id);
+    if (credDelErr) {
+      return NextResponse.json({ error: 'Delete failed: ' + credDelErr.message }, { status: 500 });
+    }
+
+    // Class/subject assignments belong to the staff member and go with them.
+    const { error: assignDelErr } = await admin
+      .from('spring_staff_assignments')
+      .delete()
+      .eq('staff_id', id);
+    if (assignDelErr) {
+      return NextResponse.json({ error: 'Delete failed: ' + assignDelErr.message }, { status: 500 });
+    }
+
+    // Past attendance records are kept as history — just detach the FK so the
+    // staff row can be removed.
+    const { error: attendanceUpdErr } = await admin
+      .from('spring_staff_attendance')
+      .update({ staff_id: null })
+      .eq('staff_id', id);
+    if (attendanceUpdErr) {
+      return NextResponse.json({ error: 'Delete failed: ' + attendanceUpdErr.message }, { status: 500 });
+    }
+
     const { error: delErr } = await admin.from('spring_staff').delete().eq('id', id);
     if (delErr) {
       return NextResponse.json({ error: 'Delete failed: ' + delErr.message }, { status: 500 });
     }
 
     // Related records — best effort so one leftover row never blocks the delete
-    try { await admin.from('spring_staff_assignments').delete().eq('staff_id', id); } catch { /* ignore */ }
     const email = String(staff.email || '').toLowerCase();
     if (email) {
       try { await admin.from('spring_teacherauth').delete().eq('email', email); } catch { /* ignore */ }
